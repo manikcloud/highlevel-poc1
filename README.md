@@ -1,9 +1,8 @@
 # HighLevel POC #1 — Multi-tenant Messaging + Durable Workflow Engine
 
-Local demo for the **Director, Cloud Infrastructure** interview at HighLevel (GoHighLevel).
-Private company, HQ Dallas, Texas. Role: reports to VP, Cloud & Platform Engineering, leads ~35–40 people through Engineering Managers.
+Local demo of a multi-tenant messaging + durable workflow engine, inspired by HighLevel (GoHighLevel).
 
-> **Goal is interview preparation, not product development.** This POC proves hands-on understanding of HighLevel's revenue workload: lead → CRM → durable workflow → SMS/email → calendar → billing, with tenant isolation, idempotency, DLQ, DORA and FinOps.
+> A hands-on demo of a HighLevel-style revenue workload: lead → CRM → durable workflow → SMS/email → calendar → billing, with tenant isolation, idempotency, DLQ, DORA and FinOps.
 
 ## What HighLevel is
 
@@ -162,7 +161,7 @@ chmod +x start-all.sh stop-all.sh logs.sh
 - DORA: http://localhost:3008/v1/dora — deploy frequency, lead time, change failure rate, time to restore. Currently 0 until a Jenkins build records a deployment.
 - GitHub repo: `manikcloud/highlevel-poc1` — webhook to local Jenkins does NOT work (localhost, no public URL); use poll SCM (every 1 min in Jenkinsfile) or ngrok later.
 
-## Why CRUD alone fails the Director interview
+## Why a simple CRUD app is not enough
 
 Single tenant, synchronous only, no async timers/queues/idempotency, no per-tenant quotas, no carrier failures, no metering/billing, no region/residency, no DORA/SLO. This POC proves all of those.
 
@@ -179,19 +178,6 @@ Single tenant, synchronous only, no async timers/queues/idempotency, no per-tena
 - Prometheus/Grafana: `/metrics` exists on services, Grafana dashboard not built yet.
 - Jenkins pipeline: job created, first run failed on `checkout scm` + DORA host — fix above, re-run needed.
 - Calendar booking → review SMS, billing wallet/ledger, DORA dashboard: services exist and are healthy, end-to-end demo not yet run via UI.
-
-## Interview prep — original flow
-
-Mock prep file: `mock-interview-prep-2026-11-21.md` — 12 questions, 5 groups:
-- A. Org leadership through managers (30/60/90, burnout/SLO, 24×7 CloudOps)
-- B. Multi-region GCP architecture & resilience (new region, region-down incident, biggest incident + postmortem)
-- C. Data residency & compliance (EU customer, SOC 2 / ISO 27001 evidence split)
-- D. CI/CD, DORA & AI-generated code (PR volume, which DORA metric first)
-- E. FinOps & AIOps (FinOps saving with numbers, measured AI impact)
-- 4 stories to fill: multi-region failover/DR, big incident + postmortem, FinOps saving, CI/CD + DORA improvement.
-- GCP↔AWS mapping in the mock file — translate AWS depth to GCP, never over-claim GCP.
-
-Next step in the original flow: run Jenkins pipeline once → record DORA → check Prometheus `/metrics` → turn POC #1 into the DORA story → start Mock Q1 (30/60/90 days).
 
 ## Repo layout
 
