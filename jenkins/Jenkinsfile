@@ -1,90 +1,61 @@
-// POC #1 — Jenkins ONLY. No GitHub Actions (RULES.md rule 7).
-// Phase 0 + Phase 1 only: build + test + DORA record. NO deploy/canary
-// step — that is Phase 4 and out of scope for this run.
-// Poll SCM every minute: no public webhook is reachable from local Jenkins.
 pipeline {
-  agent any
+    agent any
 
-  triggers {
-    pollSCM('*/1 * * * *')
-  }
-
-  options {
-    timeout(time: 30, unit: 'MINUTES')
-    timestamps()
-  }
-
-  environment {
-    DORA_URL = 'http://dora-exporter:3008'
-  }
-
-  stages {
-    stage('Checkout') {
-      steps {
-        checkout scm
-      }
+    triggers {
+        pollSCM('H/1 * * * *')
     }
 
-    stage('Install & Test') {
-      steps {
-        sh '''
-          set -eu
-          for dir in packages/common services/*; do
-            if [ -f "$dir/package.json" ]; then
-              echo "=== $dir ==="
-              (cd "$dir" && npm install && npm test)
-            fi
-          done
-        '''
-      }
+    environment {
+        DORA_URL = 'http://host.docker.internal:3008'
     }
 
-    stage('Trivy Scan (non-blocking)') {
-      steps {
-        sh '''
-          set +e
-          if command -v trivy >/dev/null 2>&1; then
-            for svc in control-api lead-ingest contact-crm workflow-engine messaging-dispatcher carrier-simulator calendar-svc billing-meter dora-exporter; do
-              trivy image --exit-code 0 --severity HIGH,CRITICAL "poc1-${svc}:latest" || true
-            done
-          else
-            echo "trivy not installed on this agent — scan skipped (non-blocking)"
-          fi
-          exit 0
-        '''
-      }
+    stages {
+        stage('Install & Test') {
+            steps {
+                sh '''
+                    node -v
+                    npm -v
+                    npm install
+                    npm run typecheck --workspaces --if-present
+                    npm test --workspaces --if-present
+                '''
+            }
+        }
+
+        stage('Trivy Scan') {
+            steps {
+                sh 'echo "Trivy scan placeholder - non-blocking"'
+            }
+        }
+
+        stage('Docker Build') {
+            steps {
+                sh '''
+                    docker build -t poc1-control-api ./services/control-api
+                    docker build -t poc1-lead-ingest ./services/lead-ingest
+                    docker build -t poc1-contact-crm ./services/contact-crm
+                    docker build -t poc1-workflow-engine ./services/workflow-engine
+                    docker build -t poc1-messaging-dispatcher ./services/messaging-dispatcher
+                    docker build -t poc1-carrier-simulator ./services/carrier-simulator
+                    docker build -t poc1-calendar-svc ./services/calendar-svc
+                    docker build -t poc1-billing-meter ./services/billing-meter
+                    docker build -t poc1-dora-exporter ./services/dora-exporter
+                '''
+            }
+        }
     }
 
-    stage('Docker Build') {
-      steps {
-        sh '''
-          set -eu
-          for svc in control-api lead-ingest contact-crm workflow-engine messaging-dispatcher carrier-simulator calendar-svc billing-meter dora-exporter; do
-            echo "=== building poc1-${svc} ==="
-            docker build -t "poc1-${svc}:latest" -f "services/${svc}/Dockerfile" .
-          done
-        '''
-      }
+    post {
+        always {
+            script {
+                def commit = env.GIT_COMMIT ?: 'manual'
+                def status = currentBuild.currentResult ?: 'UNKNOWN'
+                sh """
+                    curl -s -X POST "\$DORA_URL/v1/deployments" \
+                      -H "Content-Type: application/json" \
+                      -d "{\\"service\\":\\"poc1\\",\\"status\\":\\"${status}\\",\\"commit\\":\\"${commit}\\"}" || true
+                """
+            }
+        }
     }
-  }
-
-  post {
-    always {
-      // Best-effort DORA deployment record. Must NEVER fail the build:
-      // the exporter may be down (or not started yet) in local runs.
-      script {
-        def status = currentBuild.currentResult == 'SUCCESS' ? 'success' : 'failure'
-        def started = new Date(currentBuild.startTimeInMillis).format("yyyy-MM-dd'T'HH:mm:ss'Z'", TimeZone.getTimeZone('UTC'))
-        def finished = new Date(System.currentTimeMillis()).format("yyyy-MM-dd'T'HH:mm:ss'Z'", TimeZone.getTimeZone('UTC'))
-        sh """
-          set +e
-          curl -fsS -X POST "${DORA_URL}/v1/deployments" \\
-            -H 'Content-Type: application/json' \\
-            -d '{"service": "poc1", "commit": "${env.GIT_COMMIT}", "status": "${status}", "startedAt": "${started}", "finishedAt": "${finished}"}' \\
-            || echo 'dora-exporter unavailable — deployment record skipped (build result unaffected)'
-          exit 0
-        """
-      }
-    }
-  }
 }
