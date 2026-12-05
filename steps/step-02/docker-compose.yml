@@ -1,0 +1,108 @@
+# POC #1 — Step 2 (Phase 0): foundation only
+# Postgres 16, Redis 7, NATS 2.10 JetStream, Jenkins LTS. No app services yet (Step 3+).
+# Local only. Dev credentials (poc/poc) — never use beyond this laptop.
+# Apple Silicon Mac + Docker Desktop. Docker Desktop: Settings > Resources > >= 4 CPU / 10 GB RAM.
+#
+# Decisions (checked, 2026-12-05):
+# - Network and volume names are EXPLICIT (poc1 / poc1-pgdata / poc1-redisdata /
+#   poc1-natsdata / poc1-jenkins-home) so this file grows into the full compose
+#   in Step 3 without orphaning data or losing the Jenkins setup done in Step 2.
+# - Jenkins setup wizard stays ON (no runSetupWizard=false): first run uses the
+#   Unlock Jenkins page, suggested plugins, and an admin user (see STEP-02.md).
+#   Port 50000 is the Jenkins inbound-agent port (standard).
+# - NATS has NO healthcheck: plain nats:2.10 is a FROM-scratch image (no shell,
+#   no wget/curl), so a container-internal probe cannot run. JetStream is
+#   proven from the host instead (curl :8222/jsz, see STEP-02.md).
+#   JetStream data persists in /data (natsdata volume) via -sd /data — without
+#   it the default store_dir /tmp/nats/jetstream is wiped on recreate and
+#   at-least-once replay breaks.
+# - Redis persists (--appendonly yes + redisdata volume) so token buckets and
+#   idempotency keys survive restarts.
+# - Postgres mounts ./db/migrations (empty for now; Step 3 adds the SQL and
+#   re-creates the Postgres volume only, so initdb runs it).
+name: poc1
+
+services:
+  postgres:
+    image: postgres:16
+    container_name: poc1-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-poc}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-poc}
+      POSTGRES_DB: ${POSTGRES_DB:-poc1}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-poc} -d ${POSTGRES_DB:-poc1}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - poc1
+
+  redis:
+    image: redis:7
+    container_name: poc1-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - poc1
+
+  nats:
+    image: nats:2.10
+    container_name: poc1-nats
+    restart: unless-stopped
+    command: ["-js", "-sd", "/data", "-m", "8222"]
+    ports:
+      - "4222:4222"
+      - "8222:8222"
+    volumes:
+      - natsdata:/data
+    networks:
+      - poc1
+
+  jenkins:
+    image: jenkins/jenkins:lts
+    container_name: poc1-jenkins
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+      - "50000:50000"
+    volumes:
+      - jenkins_home:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8080/login || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 120s
+    networks:
+      - poc1
+
+networks:
+  poc1:
+    name: poc1
+
+volumes:
+  pgdata:
+    name: poc1-pgdata
+  redisdata:
+    name: poc1-redisdata
+  natsdata:
+    name: poc1-natsdata
+  jenkins_home:
+    name: poc1-jenkins-home

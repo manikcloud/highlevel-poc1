@@ -1,0 +1,14 @@
+# POC #1 — keep service images lean. src + package files are kept;
+# dependencies, VCS metadata, docs and tests are excluded.
+# (Dockerfiles and docker-compose.yml are NOT excluded: excluding the
+# Dockerfile in use can break `docker build -f ...`.)
+node_modules
+**/node_modules
+.git
+.gitignore
+*.md
+tests
+**/test
+**/*.test.mjs
+.env
+.env.example

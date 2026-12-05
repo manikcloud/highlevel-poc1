@@ -1,0 +1,476 @@
+# POC #1 — Multi-tenant Messaging + Durable Workflow Engine (local demo only)
+# Phase 0 + Phase 1 only. Phases 2-4 (k3d/Helm, Prometheus/Grafana, canary,
+# multi-region) are OUT OF SCOPE and deliberately absent from this file.
+#
+# Run on the user's Mac (NO Docker in the build VM — live `docker compose up`
+# is unverified here; see README for the Mac commands):
+#   cp .env.example .env
+#   docker compose config -q     # validate
+#   docker compose up -d
+#   ./scripts/wait-for.sh
+#
+# Service Dockerfiles (services/<name>/Dockerfile) are owned by other agents;
+# this file only references them. All app services share the same shape:
+# node:24-alpine, COPY packages/common + service, `node src/index.ts`.
+#
+# KNOWN DEVIATION — NATS healthcheck: CONTRACT.md pins image `nats:2`.
+# The plain nats:2 image is built FROM scratch: no shell, no wget, no curl,
+# so a container-internal `wget http://localhost:8222/healthz` probe fails
+# with "executable file not found" and the container would sit unhealthy
+# forever, blocking every service that health-gates on it. Therefore NATS
+# has NO healthcheck here and app services depend on it with
+# `condition: service_started` (not service_healthy). The wait-for script
+# probes :8222 from the HOST instead. Switching to `nats:2-alpine` would
+# fix the probe but would change the pinned image — founder's call.
+# Postgres/Redis ARE health-gated (pg_isready / redis-cli exist in-image).
+
+name: poc1
+
+services:
+  postgres:
+    image: postgres:16
+    container_name: poc1-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-poc}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-poc}
+      POSTGRES_DB: ${POSTGRES_DB:-poc1}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-poc} -d ${POSTGRES_DB:-poc1}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - poc1
+    restart: unless-stopped
+
+  redis:
+    image: redis:7
+    container_name: poc1-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - poc1
+    restart: unless-stopped
+
+  nats:
+    image: nats:2.10
+    container_name: poc1-nats
+    command: ["-js", "-sd", "/data", "-m", "8222"]
+    ports:
+      - "4222:4222"
+      - "8222:8222"
+    volumes:
+      - natsdata:/data
+    networks:
+      - poc1
+    restart: unless-stopped
+
+  jenkins:
+    image: jenkins/jenkins:lts
+    container_name: poc1-jenkins
+    ports:
+      - "8080:8080"
+      - "50000:50000"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - jenkins_home:/var/jenkins_home
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8080/login || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 120s
+    networks:
+      - poc1
+    restart: unless-stopped
+
+  # ---- App services: LLD Phase 1 (3000, 3001, 3002, 3005), Phase 2 (3003, 3004),
+  #      Phase 3 (3006, 3007) + dora-exporter 3008 (9 total, not 8 — see note below) ----
+  # CONTRACT.md lists NINE app services (control-api, lead-ingest,
+  # contact-crm, workflow-engine, messaging-dispatcher, carrier-simulator,
+  # calendar-svc, billing-meter, dora-exporter), so this file has 13
+  # services total (4 infra + 9 app). The task brief said "12 services / 8
+  # app services" but named all nine; CONTRACT.md is authoritative.
+  control-api:
+    build:
+      context: .
+      dockerfile: services/control-api/Dockerfile
+    image: poc1-control-api:latest
+    container_name: poc1-control-api
+    environment:
+      PORT: "3000"
+      PG_SCHEMA: control
+      DATABASE_URL: ${DATABASE_URL:-postgres://poc:poc@postgres:5432/poc1}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      NATS_URL: ${NATS_URL:-nats://nats:4222}
+      TOKEN_SECRET: ${TOKEN_SECRET:-dev-only-change-me}
+      CONTROL_API_URL: ${CONTROL_API_URL:-http://control-api:3000}
+      CONTACT_CRM_URL: ${CONTACT_CRM_URL:-http://contact-crm:3002}
+      DISPATCHER_URL: ${DISPATCHER_URL:-http://messaging-dispatcher:3004}
+      CARRIER_URL: ${CARRIER_URL:-http://carrier-simulator:3005}
+      BILLING_URL: ${BILLING_URL:-http://billing-meter:3007}
+      CALENDAR_URL: ${CALENDAR_URL:-http://calendar-svc:3006}
+      DORA_URL: ${DORA_URL:-http://dora-exporter:3008}
+      DEMO_WAIT_SECONDS: ${DEMO_WAIT_SECONDS:-10}
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      nats:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:3000/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    networks:
+      - poc1
+    restart: unless-stopped
+
+  lead-ingest:
+    build:
+      context: .
+      dockerfile: services/lead-ingest/Dockerfile
+    image: poc1-lead-ingest:latest
+    container_name: poc1-lead-ingest
+    environment:
+      PORT: "3001"
+      DATABASE_URL: ${DATABASE_URL:-postgres://poc:poc@postgres:5432/poc1}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      NATS_URL: ${NATS_URL:-nats://nats:4222}
+      TOKEN_SECRET: ${TOKEN_SECRET:-dev-only-change-me}
+      CONTROL_API_URL: ${CONTROL_API_URL:-http://control-api:3000}
+      CONTACT_CRM_URL: ${CONTACT_CRM_URL:-http://contact-crm:3002}
+      DISPATCHER_URL: ${DISPATCHER_URL:-http://messaging-dispatcher:3004}
+      CARRIER_URL: ${CARRIER_URL:-http://carrier-simulator:3005}
+      BILLING_URL: ${BILLING_URL:-http://billing-meter:3007}
+      CALENDAR_URL: ${CALENDAR_URL:-http://calendar-svc:3006}
+      DORA_URL: ${DORA_URL:-http://dora-exporter:3008}
+      DEMO_WAIT_SECONDS: ${DEMO_WAIT_SECONDS:-10}
+    ports:
+      - "3001:3001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      nats:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:3001/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    networks:
+      - poc1
+    restart: unless-stopped
+
+  contact-crm:
+    build:
+      context: .
+      dockerfile: services/contact-crm/Dockerfile
+    image: poc1-contact-crm:latest
+    container_name: poc1-contact-crm
+    environment:
+      PORT: "3002"
+      PG_SCHEMA: crm
+      DATABASE_URL: ${DATABASE_URL:-postgres://poc:poc@postgres:5432/poc1}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      NATS_URL: ${NATS_URL:-nats://nats:4222}
+      TOKEN_SECRET: ${TOKEN_SECRET:-dev-only-change-me}
+      CONTROL_API_URL: ${CONTROL_API_URL:-http://control-api:3000}
+      CONTACT_CRM_URL: ${CONTACT_CRM_URL:-http://contact-crm:3002}
+      DISPATCHER_URL: ${DISPATCHER_URL:-http://messaging-dispatcher:3004}
+      CARRIER_URL: ${CARRIER_URL:-http://carrier-simulator:3005}
+      BILLING_URL: ${BILLING_URL:-http://billing-meter:3007}
+      CALENDAR_URL: ${CALENDAR_URL:-http://calendar-svc:3006}
+      DORA_URL: ${DORA_URL:-http://dora-exporter:3008}
+      DEMO_WAIT_SECONDS: ${DEMO_WAIT_SECONDS:-10}
+    ports:
+      - "3002:3002"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      nats:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:3002/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    networks:
+      - poc1
+    restart: unless-stopped
+
+  workflow-engine:
+    build:
+      context: .
+      dockerfile: services/workflow-engine/Dockerfile
+    image: poc1-workflow-engine:latest
+    container_name: poc1-workflow-engine
+    environment:
+      PORT: "3003"
+      PG_SCHEMA: workflow
+      DATABASE_URL: ${DATABASE_URL:-postgres://poc:poc@postgres:5432/poc1}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      NATS_URL: ${NATS_URL:-nats://nats:4222}
+      TOKEN_SECRET: ${TOKEN_SECRET:-dev-only-change-me}
+      CONTROL_API_URL: ${CONTROL_API_URL:-http://control-api:3000}
+      CONTACT_CRM_URL: ${CONTACT_CRM_URL:-http://contact-crm:3002}
+      DISPATCHER_URL: ${DISPATCHER_URL:-http://messaging-dispatcher:3004}
+      CARRIER_URL: ${CARRIER_URL:-http://carrier-simulator:3005}
+      BILLING_URL: ${BILLING_URL:-http://billing-meter:3007}
+      CALENDAR_URL: ${CALENDAR_URL:-http://calendar-svc:3006}
+      DORA_URL: ${DORA_URL:-http://dora-exporter:3008}
+      DEMO_WAIT_SECONDS: ${DEMO_WAIT_SECONDS:-10}
+    ports:
+      - "3003:3003"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      nats:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:3003/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    networks:
+      - poc1
+    restart: unless-stopped
+
+  messaging-dispatcher:
+    build:
+      context: .
+      dockerfile: services/messaging-dispatcher/Dockerfile
+    image: poc1-messaging-dispatcher:latest
+    container_name: poc1-messaging-dispatcher
+    environment:
+      PORT: "3004"
+      DATABASE_URL: ${DATABASE_URL:-postgres://poc:poc@postgres:5432/poc1}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      NATS_URL: ${NATS_URL:-nats://nats:4222}
+      TOKEN_SECRET: ${TOKEN_SECRET:-dev-only-change-me}
+      CONTROL_API_URL: ${CONTROL_API_URL:-http://control-api:3000}
+      CONTACT_CRM_URL: ${CONTACT_CRM_URL:-http://contact-crm:3002}
+      DISPATCHER_URL: ${DISPATCHER_URL:-http://messaging-dispatcher:3004}
+      CARRIER_URL: ${CARRIER_URL:-http://carrier-simulator:3005}
+      BILLING_URL: ${BILLING_URL:-http://billing-meter:3007}
+      CALENDAR_URL: ${CALENDAR_URL:-http://calendar-svc:3006}
+      DORA_URL: ${DORA_URL:-http://dora-exporter:3008}
+      DEMO_WAIT_SECONDS: ${DEMO_WAIT_SECONDS:-10}
+    ports:
+      - "3004:3004"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      nats:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:3004/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    networks:
+      - poc1
+    restart: unless-stopped
+
+  carrier-simulator:
+    build:
+      context: .
+      dockerfile: services/carrier-simulator/Dockerfile
+    image: poc1-carrier-simulator:latest
+    container_name: poc1-carrier-simulator
+    environment:
+      PORT: "3005"
+      DATABASE_URL: ${DATABASE_URL:-postgres://poc:poc@postgres:5432/poc1}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      NATS_URL: ${NATS_URL:-nats://nats:4222}
+      TOKEN_SECRET: ${TOKEN_SECRET:-dev-only-change-me}
+      CONTROL_API_URL: ${CONTROL_API_URL:-http://control-api:3000}
+      CONTACT_CRM_URL: ${CONTACT_CRM_URL:-http://contact-crm:3002}
+      DISPATCHER_URL: ${DISPATCHER_URL:-http://messaging-dispatcher:3004}
+      CARRIER_URL: ${CARRIER_URL:-http://carrier-simulator:3005}
+      BILLING_URL: ${BILLING_URL:-http://billing-meter:3007}
+      CALENDAR_URL: ${CALENDAR_URL:-http://calendar-svc:3006}
+      DORA_URL: ${DORA_URL:-http://dora-exporter:3008}
+      DEMO_WAIT_SECONDS: ${DEMO_WAIT_SECONDS:-10}
+    ports:
+      - "3005:3005"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      nats:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:3005/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    networks:
+      - poc1
+    restart: unless-stopped
+
+  calendar-svc:
+    build:
+      context: .
+      dockerfile: services/calendar-svc/Dockerfile
+    image: poc1-calendar-svc:latest
+    container_name: poc1-calendar-svc
+    environment:
+      PORT: "3006"
+      PG_SCHEMA: calendar
+      DATABASE_URL: ${DATABASE_URL:-postgres://poc:poc@postgres:5432/poc1}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      NATS_URL: ${NATS_URL:-nats://nats:4222}
+      TOKEN_SECRET: ${TOKEN_SECRET:-dev-only-change-me}
+      CONTROL_API_URL: ${CONTROL_API_URL:-http://control-api:3000}
+      CONTACT_CRM_URL: ${CONTACT_CRM_URL:-http://contact-crm:3002}
+      DISPATCHER_URL: ${DISPATCHER_URL:-http://messaging-dispatcher:3004}
+      CARRIER_URL: ${CARRIER_URL:-http://carrier-simulator:3005}
+      BILLING_URL: ${BILLING_URL:-http://billing-meter:3007}
+      CALENDAR_URL: ${CALENDAR_URL:-http://calendar-svc:3006}
+      DORA_URL: ${DORA_URL:-http://dora-exporter:3008}
+      DEMO_WAIT_SECONDS: ${DEMO_WAIT_SECONDS:-10}
+    ports:
+      - "3006:3006"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      nats:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:3006/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    networks:
+      - poc1
+    restart: unless-stopped
+
+  billing-meter:
+    build:
+      context: .
+      dockerfile: services/billing-meter/Dockerfile
+    image: poc1-billing-meter:latest
+    container_name: poc1-billing-meter
+    environment:
+      PORT: "3007"
+      PG_SCHEMA: billing
+      DATABASE_URL: ${DATABASE_URL:-postgres://poc:poc@postgres:5432/poc1}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      NATS_URL: ${NATS_URL:-nats://nats:4222}
+      TOKEN_SECRET: ${TOKEN_SECRET:-dev-only-change-me}
+      CONTROL_API_URL: ${CONTROL_API_URL:-http://control-api:3000}
+      CONTACT_CRM_URL: ${CONTACT_CRM_URL:-http://contact-crm:3002}
+      DISPATCHER_URL: ${DISPATCHER_URL:-http://messaging-dispatcher:3004}
+      CARRIER_URL: ${CARRIER_URL:-http://carrier-simulator:3005}
+      BILLING_URL: ${BILLING_URL:-http://billing-meter:3007}
+      CALENDAR_URL: ${CALENDAR_URL:-http://calendar-svc:3006}
+      DORA_URL: ${DORA_URL:-http://dora-exporter:3008}
+      DEMO_WAIT_SECONDS: ${DEMO_WAIT_SECONDS:-10}
+    ports:
+      - "3007:3007"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      nats:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:3007/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    networks:
+      - poc1
+    restart: unless-stopped
+
+  dora-exporter:
+    build:
+      context: .
+      dockerfile: services/dora-exporter/Dockerfile
+    image: poc1-dora-exporter:latest
+    container_name: poc1-dora-exporter
+    environment:
+      PORT: "3008"
+      PG_SCHEMA: dora
+      DATABASE_URL: ${DATABASE_URL:-postgres://poc:poc@postgres:5432/poc1}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      NATS_URL: ${NATS_URL:-nats://nats:4222}
+      TOKEN_SECRET: ${TOKEN_SECRET:-dev-only-change-me}
+      CONTROL_API_URL: ${CONTROL_API_URL:-http://control-api:3000}
+      CONTACT_CRM_URL: ${CONTACT_CRM_URL:-http://contact-crm:3002}
+      DISPATCHER_URL: ${DISPATCHER_URL:-http://messaging-dispatcher:3004}
+      CARRIER_URL: ${CARRIER_URL:-http://carrier-simulator:3005}
+      BILLING_URL: ${BILLING_URL:-http://billing-meter:3007}
+      CALENDAR_URL: ${CALENDAR_URL:-http://calendar-svc:3006}
+      DORA_URL: ${DORA_URL:-http://dora-exporter:3008}
+      DEMO_WAIT_SECONDS: ${DEMO_WAIT_SECONDS:-10}
+    ports:
+      - "3008:3008"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      nats:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:3008/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    networks:
+      - poc1
+    restart: unless-stopped
+
+networks:
+  poc1:
+    name: poc1
+
+volumes:
+  pgdata:
+    name: poc1-pgdata
+  redisdata:
+    name: poc1-redisdata
+  natsdata:
+    name: poc1-natsdata
+  jenkins_home:
+    name: poc1-jenkins-home

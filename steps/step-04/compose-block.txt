@@ -1,0 +1,41 @@
+# Append this block under `services:` in docker-compose.yml (Step 4).
+# It matches the root compose's contact-crm service exactly.
+  contact-crm:
+    build:
+      context: .
+      dockerfile: services/contact-crm/Dockerfile
+    image: poc1-contact-crm:latest
+    container_name: poc1-contact-crm
+    environment:
+      PORT: "3002"
+      PG_SCHEMA: crm
+      DATABASE_URL: ${DATABASE_URL:-postgres://poc:poc@postgres:5432/poc1}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      NATS_URL: ${NATS_URL:-nats://nats:4222}
+      TOKEN_SECRET: ${TOKEN_SECRET:-dev-only-change-me}
+      CONTROL_API_URL: ${CONTROL_API_URL:-http://control-api:3000}
+      CONTACT_CRM_URL: ${CONTACT_CRM_URL:-http://contact-crm:3002}
+      DISPATCHER_URL: ${DISPATCHER_URL:-http://messaging-dispatcher:3004}
+      CARRIER_URL: ${CARRIER_URL:-http://carrier-simulator:3005}
+      BILLING_URL: ${BILLING_URL:-http://billing-meter:3007}
+      CALENDAR_URL: ${CALENDAR_URL:-http://calendar-svc:3006}
+      DORA_URL: ${DORA_URL:-http://dora-exporter:3008}
+      DEMO_WAIT_SECONDS: ${DEMO_WAIT_SECONDS:-10}
+    ports:
+      - "3002:3002"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      nats:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:3002/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    networks:
+      - poc1
+    restart: unless-stopped

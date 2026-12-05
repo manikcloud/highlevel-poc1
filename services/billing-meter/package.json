@@ -1,0 +1,1 @@
+{"dependencies":{"@poc1/common":"file:../../packages/common","fastify":"^5"},"devDependencies":{"@types/node":"^20","typescript":"^5"},"main":"src/index.ts","name":"@poc1/billing-meter","private":true,"scripts":{"dev":"node --watch src/index.ts","test":"node --test test/*.test.ts","typecheck":"tsc --noEmit -p tsconfig.json"},"type":"module","version":"0.1.0"}

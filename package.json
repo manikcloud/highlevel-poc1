@@ -1,0 +1,1 @@
+{"name":"poc1","private":true,"version":"0.1.0","description":"POC #1 — Multi-tenant Messaging + Durable Workflow Engine (HighLevel Director interview demo)","workspaces":["packages/*","services/*"],"scripts":{"test":"npm test --workspaces --if-present","typecheck":"npm run typecheck --workspaces --if-present"},"engines":{"node":">=22.18"}}

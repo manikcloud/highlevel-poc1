@@ -1,0 +1,23 @@
+{
+  "dependencies": {
+    "@poc1/common": "file:../../packages/common",
+    "fastify": "^5",
+    "nats": "^2",
+    "pg": "^8"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "@types/pg": "^8",
+    "typescript": "^5"
+  },
+  "main": "src/index.ts",
+  "name": "@poc1/contact-crm",
+  "private": true,
+  "scripts": {
+    "test": "node --test test/*.test.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "dev": "node --watch src/index.ts"
+  },
+  "type": "module",
+  "version": "0.1.0"
+}

@@ -1,0 +1,1 @@
+{"compilerOptions":{"allowImportingTsExtensions":true,"erasableSyntaxOnly":true,"esModuleInterop":true,"forceConsistentCasingInFileNames":true,"module":"nodenext","moduleResolution":"nodenext","noEmit":true,"skipLibCheck":true,"strict":true,"target":"ES2022","types":["node"]}}

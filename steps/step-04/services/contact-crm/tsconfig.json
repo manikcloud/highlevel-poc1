@@ -1,0 +1,1 @@
+{"compilerOptions":{"module":"ESNext","moduleResolution":"bundler","types":["node"]},"extends":"../../tsconfig.base.json","include":["src/**/*.ts","test/**/*.ts"]}
