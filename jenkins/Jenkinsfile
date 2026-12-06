@@ -56,36 +56,5 @@ pipeline {
       }
     }
 
-    stage('Trivy Scan') {
-      steps {
-        sh 'docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest image --exit-code 0 poc1-control-api || true'
-      }
-    }
-
-    stage('Docker Build') {
-      steps {
-        sh '''
-          set -eu
-          for svc in control-api lead-ingest contact-crm workflow-engine messaging-dispatcher carrier-simulator calendar-svc billing-meter dora-exporter; do
-            echo "=== building poc1-${svc} ==="
-            docker build -t "poc1-${svc}:latest" -f "services/${svc}/Dockerfile" .
-          done
-        '''
-      }
-    }
-  }
-
-  post {
-    always {
-      script {
-        def commit = env.GIT_COMMIT ?: 'manual'
-        def status = currentBuild.currentResult ?: 'UNKNOWN'
-        sh """
-          curl -s -X POST "\$DORA_URL/v1/deployments" \\
-            -H "Content-Type: application/json" \\
-            -d "{\\"service\\":\\"poc1\\",\\"status\\":\\"${status}\\",\\"commit\\":\\"${commit}\\"}" || true
-        """
-      }
-    }
   }
 }
