@@ -1,0 +1,9 @@
+rules:
+  - id: semgrep-demo-marker
+    languages: [typescript]
+    message: Harmless marker used to verify Jenkins SARIF reporting.
+    severity: WARNING
+    paths:
+      include:
+        - packages/common/test/semgrep-demo.ts
+    pattern: '"SEMGREP_DEMO_MARKER"'
