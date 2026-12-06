@@ -16,16 +16,22 @@ const runs = images.map((image) => {
 
   const [run] = sarif.runs;
   const findings = run.results ?? [];
+  const summaryFile = `${service}-findings.txt`;
+  const summary = [`Image: ${tag} (${id})`];
   for (const finding of findings) {
+    const imagePaths = (finding.locations ?? [])
+      .map((location) => location.physicalLocation?.artifactLocation?.uri)
+      .filter(Boolean);
+    summary.push(`[${finding.level ?? "warning"}] ${finding.ruleId} ${imagePaths.join(", ")} ${finding.message.text.replace(/\s+/g, " ")}`);
     finding.message.text = `[${service}] ${finding.message.text}`;
-    for (const location of finding.locations ?? []) {
-      const artifact = location.physicalLocation?.artifactLocation;
-      if (artifact?.uri) {
-        artifact.uri = `container-images/${service}/${artifact.uri.replace(/^\/+/, "")}`;
-        delete artifact.uriBaseId;
-      }
-    }
+    finding.locations = [{
+      physicalLocation: {
+        artifactLocation: { uri: `${directory}/${summaryFile}` },
+        region: { startLine: summary.length },
+      },
+    }];
   }
+  writeFileSync(`${directory}/${summaryFile}`, summary.join("\n") + "\n");
 
   console.log(`${service}: ${findings.length} findings in ${tag} (${id})`);
   return run;

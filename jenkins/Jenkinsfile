@@ -121,9 +121,9 @@ pipeline {
           done < container-security/images.txt
           node scripts/trivy-jenkins-report.mjs
         '''
-        recordIssues id: 'container-security', name: 'Container Security - Trivy', failOnError: true,
-          sourceCodeRetention: 'NEVER', tools: [sarif(pattern: 'container-security/jenkins.sarif')]
         archiveArtifacts artifacts: 'container-security/*'
+        recordIssues id: 'container-security', name: 'Container Security - Trivy', failOnError: true,
+          tools: [sarif(pattern: 'container-security/jenkins.sarif')]
       }
     }
   }
