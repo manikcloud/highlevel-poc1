@@ -10,6 +10,11 @@ pipeline {
     timestamps()
   }
 
+  parameters {
+    booleanParam(name: 'SHOW_SCA_DEMO_FINDING', defaultValue: true,
+      description: 'Show one synthetic npm audit finding for the Jenkins demo')
+  }
+
   environment {
     DORA_URL = 'http://host.docker.internal:3008'
   }
@@ -57,6 +62,20 @@ pipeline {
         recordIssues id: 'semgrep', name: 'Semgrep SAST', failOnError: true,
           tools: [sarif(pattern: 'semgrep.sarif')]
         archiveArtifacts artifacts: 'semgrep.sarif'
+      }
+    }
+
+    stage('SCA - npm audit') {
+      steps {
+        sh '''
+          set -eu
+          audit_status=0
+          npm audit --json --audit-level=info > npm-audit.json || audit_status=$?
+          node scripts/npm-audit-report.mjs npm-audit.json "$audit_status" "$SHOW_SCA_DEMO_FINDING"
+        '''
+        recordIssues id: 'npm-sca', name: 'npm Dependency Audit', failOnError: true,
+          tools: [sarif(pattern: 'npm-audit.sarif')]
+        archiveArtifacts artifacts: 'npm-audit.json,npm-audit.sarif'
       }
     }
 
