@@ -126,7 +126,7 @@ pipeline {
           tools: [sarif(pattern: 'container-security/jenkins.sarif')]
       }
     }
-  }
+  
     stage('Deploy to Test') {
       steps {
         sh '''
@@ -154,6 +154,7 @@ pipeline {
           ls -lh zap-report.html
         '''
       }
+    }
 }
   post {
     always {

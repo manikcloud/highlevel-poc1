@@ -24,6 +24,8 @@ const SERVICES = [
   ["billing-meter", 3007],
   ["dora-exporter", 3008],
 ];
+const HOSTS = JSON.parse(process.env.SERVICE_HOSTS ?? "{}");
+const PORT_TO_HOST = Object.fromEntries(SERVICES.map(([name, port]) => [port, HOSTS[name] ?? "localhost"]));
 
 function sendJson(res, status, obj) {
   const body = JSON.stringify(obj);
@@ -58,8 +60,9 @@ function readBody(req) {
 
 /** Call a poc1 service on localhost; returns { status, body } (body parsed as JSON when possible). */
 async function callService(port, path, { method = "GET", body, token } = {}) {
-  const headers = { "content-type": "application/json" };
-  if (token) headers.authorization = `Bearer ${token}`;
+  // const headers = { "content-type": "application/json" };
+const HOSTS = JSON.parse(process.env.SERVICE_HOSTS ?? "{}");
+const PORT_TO_HOST = Object.fromEntries(SERVICES.map(([name, port]) => [port, HOSTS[name] ?? "localhost"]));  if (token) headers.authorization = `Bearer ${token}`;
   const res = await fetch(`http://localhost:${port}${path}`, {
     method,
     headers,
