@@ -136,7 +136,9 @@ pipeline {
     stage('OWASP ZAP Baseline') {
       steps {
         sh '''
-          docker run --rm -v "$WORKSPACE:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t http://host.docker.internal:8090 -r zap-report.html || echo "ZAP exit code $? - see report"
+          touch zap-report.html
+          chmod 666 zap-report.html
+          docker run --rm --user 0 -v "$WORKSPACE:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t http://host.docker.internal:8090 -r zap-report.html || echo "ZAP exit code $? - see report"
           ls -lh zap-report.html
         '''
       }
