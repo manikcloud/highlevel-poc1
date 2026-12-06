@@ -127,13 +127,41 @@ pipeline {
       }
     }
   }
-
+    stage('Deploy to Test') {
+      steps {
+        sh '''
+          docker compose version
+          docker compose -f docker-compose.yml -f docker-compose.test.yml -p poc1-test down -v || true
+          docker compose -f docker-compose.yml -f docker-compose.test.yml -p poc1-test up -d
+          for p in 3100 3101 3102 3103 3104 3105 3106 3107 3108; do
+            for i in $(seq 1 30); do curl -fsS "http://host.docker.internal:$p/healthz" >/dev/null && break || sleep 2; done
+            curl -fsS "http://host.docker.internal:$p/healthz" >/dev/null
+          done
+          curl -fsS http://host.docker.internal:8091/ >/dev/null
+        '''
+      }
+    }
+    stage('Smoke Test') {
+      steps { sh 'TEST_HOST=host.docker.internal TEST_PORT_OFFSET=100 node tests/smoke-test.mjs' }
+    }
+    stage('Tenant-Isolation Test') {
+      steps { sh 'TEST_HOST=host.docker.internal TEST_PORT_OFFSET=100 node tests/tenant-isolation.mjs' }
+    }
+    stage('OWASP ZAP Baseline') {
+      steps {
+        sh '''
+          docker run --rm -v "$WORKSPACE:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t http://host.docker.internal:8091 -r zap-report.html || echo "ZAP exit code $? - see report"
+          ls -lh zap-report.html
+        '''
+      }
+}
   post {
     always {
       script {
         def commit = env.GIT_COMMIT ?: 'manual'
         def status = currentBuild.currentResult ?: 'UNKNOWN'
         sh """
+          publishHTML([allowMissing: true, alwaysLinkToLastBuild: true, keepAll: true, reportDir: '.', reportFiles: 'zap-report.html', reportName: 'OWASP ZAP Report'])
           curl -s -X POST "\$DORA_URL/v1/deployments" \\
             -H "Content-Type: application/json" \\
             -d "{\\"service\\":\\"poc1\\",\\"status\\":\\"${status}\\",\\"commit\\":\\"${commit}\\"}" || true
