@@ -7,7 +7,8 @@ const u = (port, path) => `http://${HOST}:${port + OFF}${path}`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function assert(cond, msg) { if (!cond) throw new Error("FAIL: " + msg); console.log("ok - " + msg); }
 async function req(port, path, { method = "GET", token, body, idem } = {}) {
-  const headers = { "content-type": "application/json" };
+  const headers = {};
+  if (body !== undefined) headers["content-type"] = "application/json";
   if (token) headers.authorization = `Bearer ${token}`;
   if (idem) headers["Idempotency-Key"] = idem;
   const res = await fetch(u(port, path), { method, headers, body: body ? JSON.stringify(body) : undefined });

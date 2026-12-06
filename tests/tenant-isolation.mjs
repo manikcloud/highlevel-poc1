@@ -5,7 +5,8 @@ const OFF = Number(process.env.TEST_PORT_OFFSET ?? "0");
 const u = (port, path) => `http://${HOST}:${port + OFF}${path}`;
 function assert(cond, msg) { if (!cond) throw new Error("FAIL: " + msg); console.log("ok - " + msg); }
 async function req(port, path, { method = "GET", token, body } = {}) {
-  const headers = { "content-type": "application/json" };
+  const headers = {};
+if (body !== undefined) headers["content-type"] = "application/json";
   if (token) headers.authorization = `Bearer ${token}`;
   const res = await fetch(u(port, path), { method, headers, body: body ? JSON.stringify(body) : undefined });
   const text = await res.text();
