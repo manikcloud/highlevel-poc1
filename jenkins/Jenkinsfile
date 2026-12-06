@@ -132,8 +132,8 @@ pipeline {
         sh '''
           docker compose version
           docker compose -f docker-compose.yml -f docker-compose.test.yml -p poc1-test down -v || true
-          docker compose -f docker-compose.yml -f docker-compose.test.yml -p poc1-test up -d
-          for p in 3100 3101 3102 3103 3104 3105 3106 3107 3108; do
+          docker compose -f docker-compose.yml -f docker-compose.test.yml -p poc1-test up -d postgres redis nats control-api lead-ingest contact-crm workflow-engine messaging-dispatcher carrier-simulator calendar-svc billing-meter dora-exporter ui          
+            for p in 3100 3101 3102 3103 3104 3105 3106 3107 3108; do
             for i in $(seq 1 30); do curl -fsS "http://host.docker.internal:$p/healthz" >/dev/null && break || sleep 2; done
             curl -fsS "http://host.docker.internal:$p/healthz" >/dev/null
           done
