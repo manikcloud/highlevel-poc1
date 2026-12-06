@@ -26,7 +26,7 @@ pipeline {
       }
     }
 
-    stage('Install') {
+    stage('Install Locked Dependencies - npm ci') {
       steps {
         sh '''
           node -v
@@ -36,13 +36,13 @@ pipeline {
       }
     }
 
-    stage('Type Check') {
+    stage('Check Workspace Types - TypeScript') {
       steps {
         sh 'npm run typecheck'
       }
     }
 
-    stage('Test') {
+    stage('Run Workspace Test Suites - Node.js') {
       steps {
         sh '''
           set -eu
@@ -58,7 +58,7 @@ pipeline {
       }
     }
 
-    stage('SAST - Semgrep') {
+    stage('Static Application Security Testing (SAST) - Semgrep') {
       steps {
         sh '''
           set -eu
@@ -71,7 +71,7 @@ pipeline {
       }
     }
 
-    stage('SCA - npm audit') {
+    stage('Software Composition Analysis (SCA) - npm audit') {
       steps {
         sh '''
           set -eu
@@ -85,13 +85,13 @@ pipeline {
       }
     }
 
-    stage('Trivy Scan') {
+    stage('Scan Control API Image for Vulnerabilities - Trivy') {
       steps {
         sh 'docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest image --exit-code 0 poc1-control-api || true'
       }
     }
 
-    stage('Docker Build') {
+    stage('Build Service Container Images - Docker') {
       steps {
         sh '''
           set -eu
