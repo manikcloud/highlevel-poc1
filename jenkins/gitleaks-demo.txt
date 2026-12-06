@@ -1,0 +1,2 @@
+Synthetic test fixture; no credential is present.
+DEMO_TOKEN=FAKE_GITLEAKS_FIXTURE_2026

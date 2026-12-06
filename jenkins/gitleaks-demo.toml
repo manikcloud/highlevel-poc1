@@ -1,0 +1,8 @@
+[extend]
+useDefault = true
+
+[[rules]]
+id = "gitleaks-demo-credential"
+description = "DEMO ONLY - synthetic credential used to verify the Jenkins gate"
+regex = '''FAKE_GITLEAKS_FIXTURE_[0-9]+'''
+path = '''(?:^|/)jenkins/gitleaks-demo\.txt$'''

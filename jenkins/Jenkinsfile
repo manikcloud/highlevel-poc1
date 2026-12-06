@@ -1,10 +1,6 @@
 pipeline {
   agent any
 
-  triggers {
-    pollSCM('H/1 * * * *')
-  }
-
   options {
     timeout(time: 30, unit: 'MINUTES')
     timestamps()
@@ -22,7 +18,7 @@ pipeline {
   stages {
     stage('Secret Scan - Gitleaks') {
       steps {
-        sh 'gitleaks git --log-opts=HEAD --redact=100 --verbose --no-banner --no-color .'
+        sh 'gitleaks git --config jenkins/gitleaks-demo.toml --log-opts=HEAD --redact=100 --verbose --no-banner --no-color .'
       }
     }
 
