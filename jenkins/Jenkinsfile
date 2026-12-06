@@ -138,7 +138,7 @@ pipeline {
         sh '''
           touch zap-report.html
           chmod 666 zap-report.html
-          docker run --rm --user 0 -v "$WORKSPACE:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t http://host.docker.internal:8090 -r zap-report.html || echo "ZAP exit code $? - see report"
+          docker run --rm --user 0 -v poc1-jenkins-home:/zap/wrk:rw ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t http://host.docker.internal:8090 -r workspace/poc1-pipeline/zap-report.html || echo "ZAP exit code $? - see report"
           ls -lh zap-report.html
         '''
       }
