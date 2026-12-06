@@ -41,6 +41,7 @@ RUN jenkins-plugin-cli --plugins \
     warnings-ng \
     sonar \
     email-ext \
+    htmlpublisher \
     slack
 
 USER root
