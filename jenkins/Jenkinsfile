@@ -20,6 +20,12 @@ pipeline {
   }
 
   stages {
+    stage('Secret Scan - Gitleaks') {
+      steps {
+        sh 'gitleaks git --log-opts=HEAD --redact=100 --verbose --no-banner --no-color .'
+      }
+    }
+
     stage('Install') {
       steps {
         sh '''

@@ -19,6 +19,8 @@ RUN python3 -m venv /opt/semgrep \
     && /opt/semgrep/bin/pip install --no-cache-dir "semgrep==${SEMGREP_VERSION}"
 ENV PATH="/opt/semgrep/bin:${PATH}"
 
+COPY --from=ghcr.io/gitleaks/gitleaks:v8.30.1 /usr/bin/gitleaks /usr/local/bin/gitleaks
+
 RUN jenkins-plugin-cli --plugins \
     git \
     github \
