@@ -15,11 +15,25 @@ RUN curl -fsSL https://nodejs.org/dist/v24.11.0/node-v24.11.0-linux-arm64.tar.xz
 
 RUN jenkins-plugin-cli --plugins \
     git \
+    github \
+    github-branch-source \
     nodejs \
     docker-workflow \
     docker-plugin \
     pipeline-utility-steps \
+    pipeline-stage-view \
+    workflow-aggregator \
     credentials \
-    blueocean
+    blueocean \
+    junit \
+    jacoco \
+    cobertura \
+    test-results-analyzer \
+    warnings-ng \
+    sonar \
+    dora-metrics \
+    devops-metrics \
+    email-ext \
+    slack
 
 USER root
