@@ -79,7 +79,10 @@ services:
     restart: unless-stopped
 
   jenkins:
-    image: jenkins/jenkins:lts
+    build:
+      context: ./jenkins
+      dockerfile: Dockerfile
+    user: root
     container_name: poc1-jenkins
     ports:
       - "8080:8080"
