@@ -6,6 +6,7 @@ RUN apt-get update && apt-get install -y \
     docker.io \
     curl \
     xz-utils \
+    python3-venv \
     && rm -rf /var/lib/apt/lists/*
 
 RUN curl -fsSL https://nodejs.org/dist/v24.11.0/node-v24.11.0-linux-arm64.tar.xz -o /tmp/node.tar.xz \
@@ -13,6 +14,11 @@ RUN curl -fsSL https://nodejs.org/dist/v24.11.0/node-v24.11.0-linux-arm64.tar.xz
     && rm /tmp/node.tar.xz \
     && node -v && npm -v
     
+ARG SEMGREP_VERSION=1.168.0
+RUN python3 -m venv /opt/semgrep \
+    && /opt/semgrep/bin/pip install --no-cache-dir "semgrep==${SEMGREP_VERSION}"
+ENV PATH="/opt/semgrep/bin:${PATH}"
+
 RUN jenkins-plugin-cli --plugins \
     git \
     github \
