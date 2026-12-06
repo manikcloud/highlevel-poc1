@@ -60,7 +60,6 @@ function readBody(req) {
 
 /** Call a poc1 service on localhost; returns { status, body } (body parsed as JSON when possible). */
 async function callService(port, path, { method = "GET", body, token } = {}) {
-async function callService(port, path, { method = "GET", body, token } = {}) {
   const headers = { "content-type": "application/json" };
   if (token) headers.authorization = `Bearer ${token}`;
   const res = await fetch(`http://${PORT_TO_HOST[port] ?? "localhost"}:${port}${path}`, {

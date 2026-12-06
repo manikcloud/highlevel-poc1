@@ -158,11 +158,11 @@ pipeline {
 }
   post {
     always {
+      publishHTML([allowMissing: true, alwaysLinkToLastBuild: true, keepAll: true, reportDir: '.', reportFiles: 'zap-report.html', reportName: 'OWASP ZAP Report'])
       script {
         def commit = env.GIT_COMMIT ?: 'manual'
         def status = currentBuild.currentResult ?: 'UNKNOWN'
         sh """
-          publishHTML([allowMissing: true, alwaysLinkToLastBuild: true, keepAll: true, reportDir: '.', reportFiles: 'zap-report.html', reportName: 'OWASP ZAP Report'])
           curl -s -X POST "\$DORA_URL/v1/deployments" \\
             -H "Content-Type: application/json" \\
             -d "{\\"service\\":\\"poc1\\",\\"status\\":\\"${status}\\",\\"commit\\":\\"${commit}\\"}" || true
