@@ -20,7 +20,8 @@ class FakePool implements PoolLike {
   seq = 0;
 
   private now(): string {
-    return new Date().toISOString();
+    // Keep consecutive inserts distinct even when the test runs within one millisecond.
+    return new Date(Date.UTC(2026, 0, 1) + this.seq).toISOString();
   }
 
   async query(text: string, params: unknown[] = []): Promise<{ rows: Row[]; rowCount: number | null }> {
@@ -76,7 +77,7 @@ class FakePool implements PoolLike {
       const [locationId] = params as [string];
       const rows = [...this.ledger.values()]
         .filter((r) => r.location_id === locationId)
-        .sort((a, b) => (a.created_at > b.created_at ? -1 : 1));
+        .sort((a, b) => b.created_at.localeCompare(a.created_at));
       return { rows: rows.map((r) => ({ ...r })), rowCount: rows.length };
     }
     throw new Error(`FakePool: unhandled SQL: ${text}`);

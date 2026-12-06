@@ -20,14 +20,30 @@ pipeline {
         sh '''
           node -v
           npm -v
-          npm install
+          npm ci
         '''
+      }
+    }
+
+    stage('Type Check') {
+      steps {
+        sh 'npm run typecheck'
       }
     }
 
     stage('Test') {
       steps {
-        sh 'npm test'
+        sh '''
+          set -eu
+          find packages services -name .ci-junit.xml -delete
+          export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=.ci-junit.xml"
+          npm test
+        '''
+      }
+      post {
+        always {
+          junit testResults: 'packages/*/.ci-junit.xml,services/*/.ci-junit.xml'
+        }
       }
     }
 
