@@ -102,15 +102,30 @@ describe("carrier-simulator", () => {
     await app.close();
   });
 
-  it("latencyMs is honoured (elapsed >= latencyMs)", async () => {
-    const app = await buildApp();
-    await app.inject({ method: "POST", url: "/sim/config", payload: { latencyMs: 120 } });
-    const started = Date.now();
-    const res = await send(app);
-    const elapsed = Date.now() - started;
-    assert.equal(res.statusCode, 200);
-    assert.ok(elapsed >= 120, `elapsed ${elapsed}ms < 120ms`);
-    await app.close();
+  it("waits for the configured latency before delivering", async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const sim = createSimulator();
+    sim.setConfig({ latencyMs: 120 });
+
+    let delivered = false;
+    const result = sim.send({
+      to: "+15550001111",
+      channel: "sms",
+      body: "hello",
+      messageId: "msg-1",
+      locationId: "loc_123",
+    }).then((response) => {
+      delivered = true;
+      return response;
+    });
+
+    t.mock.timers.tick(119);
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(delivered, false);
+
+    t.mock.timers.tick(1);
+    assert.deepEqual(await result, { status: "delivered" });
   });
 
   it("inbox records every send (all outcomes) newest first; unknown id 404s", async () => {
