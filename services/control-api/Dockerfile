@@ -8,5 +8,7 @@ COPY services/control-api/package.json ./services/control-api/package.json
 COPY packages/common ./packages/common
 COPY services/control-api ./services/control-api
 WORKDIR /app/services/control-api
-RUN npm install --omit=dev
+RUN npm install --omit=dev \
+    && rm -rf /usr/local/lib/node_modules/npm \
+    && rm -f /usr/local/bin/npm /usr/local/bin/npx
 CMD ["node", "src/index.ts"]
