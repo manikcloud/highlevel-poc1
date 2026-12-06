@@ -1,11 +1,13 @@
 import { connect, consumerOpts, createInbox, StringCodec } from "nats";
 import type { JetStreamClient, JetStreamSubscription, NatsConnection } from "nats";
+import { propagation, context } from "@opentelemetry/api";
 
 export interface NatsMessage {
   eventId: string;
   locationId: string;
   traceId: string;
   at: string;
+  traceparent?: string;
   [key: string]: unknown;
 }
 
@@ -38,7 +40,10 @@ export function createNatsClient(js: JetStreamClient): NatsClient {
   return {
     async publish(subject: string, msg: NatsMessage): Promise<void> {
       assertEnvelope(msg);
-      await js.publish(subject, sc.encode(JSON.stringify(msg)));
+      const carrier: Record<string, string> = {};
+      propagation.inject(context.active(), carrier);
+      const out = { ...msg, traceparent: carrier.traceparent ?? msg.traceparent };
+      await js.publish(subject, sc.encode(JSON.stringify(out)));
     },
 
     async subscribe(

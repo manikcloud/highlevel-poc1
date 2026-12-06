@@ -17,3 +17,5 @@ export { getPool } from "./db.ts";
 export { registerHealthRoutes } from "./health.ts";
 export type { HealthCheck, HealthChecks } from "./health.ts";
 export { incCounter, renderMetrics, resetCounters } from "./metrics.ts";
+export { initTracing, currentTraceId } from "./tracing.ts";
+export { initMetrics } from "./metrics.ts";

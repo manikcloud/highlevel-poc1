@@ -1,32 +1,48 @@
-const counters = new Map<string, number>();
-const startedAt = Date.now();
+import client from "prom-client";
 
+export const registry = new client.Registry();
+
+export function initMetrics(serviceName: string): void {
+  registry.setDefaultLabels({ service: serviceName });
+  client.collectDefaultMetrics({ register: registry });
+}
+
+export const httpRequestDuration = new client.Histogram({
+  name: "http_request_duration_seconds",
+  help: "HTTP request duration in seconds",
+  labelNames: ["method", "route", "status"],
+  buckets: [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10],
+  registers: [registry],
+});
+
+export const httpRequestsTotal = new client.Counter({
+  name: "http_requests_total",
+  help: "Total HTTP requests",
+  labelNames: ["method", "route", "status"],
+  registers: [registry],
+});
+
+const counters = new Map<string, client.Counter<string>>();
+
+/** Business counter, e.g. incCounter("leads_received_total", { locationId }). */
 export function incCounter(name: string, labels?: Record<string, string>): void {
-  const key = labels && Object.keys(labels).length > 0 ? `${name}{${formatLabels(labels)}}` : name;
-  counters.set(key, (counters.get(key) ?? 0) + 1);
-}
-
-function formatLabels(labels: Record<string, string>): string {
-  return Object.entries(labels)
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([k, v]) => `${k}="${String(v).replace(/["\\]/g, "\\$&")}"`)
-    .join(",");
-}
-
-/** Plain-text counters in Prometheus exposition format. */
-export function renderMetrics(): string {
-  const lines: string[] = [];
-  const uptimeSeconds = (Date.now() - startedAt) / 1000;
-  lines.push("# HELP process_uptime_seconds Process uptime in seconds");
-  lines.push("# TYPE process_uptime_seconds gauge");
-  lines.push(`process_uptime_seconds ${uptimeSeconds.toFixed(3)}`);
-  for (const [key, value] of [...counters.entries()].sort()) {
-    lines.push(`${key} ${value}`);
+  let counter = counters.get(name);
+  if (!counter) {
+    counter = new client.Counter({
+      name,
+      help: `${name} (business counter)`,
+      labelNames: labels ? Object.keys(labels) : [],
+      registers: [registry],
+    });
+    counters.set(name, counter);
   }
-  return lines.join("\n") + "\n";
+  counter.inc(labels ?? {});
 }
 
-/** Test seam: reset the counter registry. */
+export async function renderMetrics(): Promise<string> {
+  return registry.metrics();
+}
+
 export function resetCounters(): void {
-  counters.clear();
+  registry.resetMetrics();
 }

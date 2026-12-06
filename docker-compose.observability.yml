@@ -1,0 +1,87 @@
+name: poc1-observability
+
+services:
+  prometheus:
+    image: prom/prometheus:v3.3.0
+    container_name: poc1-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - poc1-prometheus-data:/prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+    networks:
+      - poc1-obs
+
+  grafana:
+    image: grafana/grafana:11.6.0
+    container_name: poc1-grafana
+    ports:
+      - "3009:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: pocpass
+    volumes:
+      - poc1-grafana-data:/var/lib/grafana
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/etc/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+      - loki
+      - tempo
+    networks:
+      - poc1-obs
+
+  loki:
+    image: grafana/loki:3.3.0
+    container_name: poc1-loki
+    ports:
+      - "3100:3100"
+    volumes:
+      - ./observability/loki-config.yaml:/etc/loki/local-config.yaml:ro
+      - poc1-loki-data:/loki
+    command: -config.file=/etc/loki/local-config.yaml
+    networks:
+      - poc1-obs
+
+  promtail:
+    image: grafana/promtail:3.3.0
+    container_name: poc1-promtail
+    volumes:
+      - ./observability/promtail-config.yaml:/etc/promtail/config.yml:ro
+      - ./logs:/var/log/poc1:ro
+    command: -config.file=/etc/promtail/config.yml
+    depends_on:
+      - loki
+    networks:
+      - poc1-obs
+
+  tempo:
+    image: grafana/tempo:2.6.0
+    container_name: poc1-tempo
+    ports:
+      - "3200:3200"
+      - "4317:4317"
+      - "4318:4318"
+    volumes:
+      - ./observability/tempo.yaml:/etc/tempo.yaml:ro
+      - poc1-tempo-data:/tmp/tempo
+    command: ["-config.file=/etc/tempo.yaml"]
+    networks:
+      - poc1-obs
+
+volumes:
+  poc1-prometheus-data:
+    name: poc1-prometheus-data
+  poc1-grafana-data:
+    name: poc1-grafana-data
+  poc1-loki-data:
+    name: poc1-loki-data
+  poc1-tempo-data:
+    name: poc1-tempo-data
+
+networks:
+  poc1-obs:
+    name: poc1-obs

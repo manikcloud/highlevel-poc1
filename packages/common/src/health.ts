@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { incCounter, renderMetrics } from "./metrics.ts";
+import { httpRequestDuration, httpRequestsTotal, renderMetrics } from "./metrics.ts";
 
 export type HealthCheck = () => boolean | Promise<boolean>;
 export type HealthChecks = Record<string, HealthCheck>;
@@ -8,9 +8,17 @@ export type HealthChecks = Record<string, HealthCheck>;
  * GET /healthz — always 200 {status: "ok"}.
  * GET /readyz — 200 {status: "ready"} only when every check passes,
  *   otherwise 503 {status: "not_ready", failed: [...names]}.
- * GET /metrics — plain-text counters (process uptime + incCounter registry).
+ * GET /metrics — prom-client registry (process + HTTP + business counters).
+ * Har request par onResponse hook duration + count record karta hai.
  */
 export function registerHealthRoutes(fastify: FastifyInstance, checks: HealthChecks = {}): void {
+  fastify.addHook("onResponse", async (request, reply) => {
+    const route = request.routeOptions?.url ?? request.url;
+    const labels = { method: request.method, route, status: String(reply.statusCode) };
+    httpRequestsTotal.inc(labels);
+    httpRequestDuration.observe(labels, (reply.elapsedTime ?? 0) / 1000);
+  });
+
   fastify.get("/healthz", async () => {
     return { status: "ok" };
   });
@@ -35,7 +43,6 @@ export function registerHealthRoutes(fastify: FastifyInstance, checks: HealthChe
   });
 
   fastify.get("/metrics", async (_request, reply) => {
-    incCounter("http_requests_total", { route: "/metrics", method: "GET" });
-    return reply.type("text/plain; version=0.0.4").send(renderMetrics());
+    return reply.type("text/plain; version=0.0.4").send(await renderMetrics());
   });
 }

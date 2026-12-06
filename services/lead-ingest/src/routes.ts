@@ -81,7 +81,7 @@ function idempotencyKeyOf(request: FastifyRequest, body: Record<string, unknown>
 export function registerLeadRoutes(fastify: FastifyInstance, deps: LeadRoutesDeps): void {
   fastify.post("/v1/locations/:locationId/leads", async (request, reply) => {
     const { locationId } = request.params as { locationId: string };
-    const traceId = randomUUID();
+    const traceId = currentTraceId() ?? randomUUID();
 
     await requireLocation(request, locationId);
 
