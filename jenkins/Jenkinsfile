@@ -1,59 +1,60 @@
 pipeline {
-    agent any
+  agent any
 
-    triggers {
-        pollSCM('H/1 * * * *')
+  triggers {
+    pollSCM('H/1 * * * *')
+  }
+
+  options {
+    timeout(time: 30, unit: 'MINUTES')
+    timestamps()
+  }
+
+  environment {
+    DORA_URL = 'http://host.docker.internal:3008'
+  }
+
+  stages {
+    stage('Install') {
+      steps {
+        sh '''
+          node -v
+          npm -v
+          npm install
+        '''
+      }
     }
 
-    environment {
-        DORA_URL = 'http://host.docker.internal:3008'
+    stage('Trivy Scan') {
+      steps {
+        sh 'docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest image --exit-code 0 poc1-control-api || true'
+      }
     }
 
-    stages {
-        stage('Install') {
-            steps {
-                sh '''
-                    node -v
-                    npm -v
-                    npm install
-                '''
-            }
-        }
-
-        stage('Trivy Scan') {
-            steps {
-                sh 'docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest image --exit-code 0 poc1-control-api || true'
-            }
-        }
-
-        stage('Docker Build') {
-            steps {
-                sh '''
-                    docker build -t poc1-control-api ./services/control-api
-                    docker build -t poc1-lead-ingest ./services/lead-ingest
-                    docker build -t poc1-contact-crm ./services/contact-crm
-                    docker build -t poc1-workflow-engine ./services/workflow-engine
-                    docker build -t poc1-messaging-dispatcher ./services/messaging-dispatcher
-                    docker build -t poc1-carrier-simulator ./services/carrier-simulator
-                    docker build -t poc1-calendar-svc ./services/calendar-svc
-                    docker build -t poc1-billing-meter ./services/billing-meter
-                    docker build -t poc1-dora-exporter ./services/dora-exporter
-                '''
-            }
-        }
+    stage('Docker Build') {
+      steps {
+        sh '''
+          set -eu
+          for svc in control-api lead-ingest contact-crm workflow-engine messaging-dispatcher carrier-simulator calendar-svc billing-meter dora-exporter; do
+            echo "=== building poc1-${svc} ==="
+            docker build -t "poc1-${svc}:latest" -f "services/${svc}/Dockerfile" .
+          done
+        '''
+      }
     }
+  }
 
-    post {
-        always {
-            script {
-                def commit = env.GIT_COMMIT ?: 'manual'
-                def status = currentBuild.currentResult ?: 'UNKNOWN'
-                sh """
-                    curl -s -X POST "\$DORA_URL/v1/deployments" \
-                      -H "Content-Type: application/json" \
-                      -d "{\\"service\\":\\"poc1\\",\\"status\\":\\"${status}\\",\\"commit\\":\\"${commit}\\"}" || true
-                """
-            }
-        }
+  post {
+    always {
+      script {
+        def commit = env.GIT_COMMIT ?: 'manual'
+        def status = currentBuild.currentResult ?: 'UNKNOWN'
+        sh """
+          curl -s -X POST "\$DORA_URL/v1/deployments" \\
+            -H "Content-Type: application/json" \\
+            -d "{\\"service\\":\\"poc1\\",\\"status\\":\\"${status}\\",\\"commit\\":\\"${commit}\\"}" || true
+        """
+      }
     }
+  }
 }
