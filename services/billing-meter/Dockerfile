@@ -7,6 +7,8 @@ COPY packages/common/package.json ./packages/common/package.json
 COPY services/billing-meter/package.json ./services/billing-meter/package.json
 COPY packages/common ./packages/common
 COPY services/billing-meter ./services/billing-meter
+WORKDIR /app/packages/common
+RUN npm install --omit=dev
 WORKDIR /app/services/billing-meter
 RUN npm install --omit=dev
 CMD ["node", "src/index.ts"]

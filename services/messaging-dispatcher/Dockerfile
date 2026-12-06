@@ -7,6 +7,8 @@ COPY packages/common/package.json ./packages/common/package.json
 COPY services/messaging-dispatcher/package.json ./services/messaging-dispatcher/package.json
 COPY packages/common ./packages/common
 COPY services/messaging-dispatcher ./services/messaging-dispatcher
+WORKDIR /app/packages/common
+RUN npm install --omit=dev
 WORKDIR /app/services/messaging-dispatcher
 RUN npm install --omit=dev
 CMD ["node", "src/index.ts"]

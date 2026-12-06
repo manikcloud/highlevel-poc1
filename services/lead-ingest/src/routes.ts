@@ -12,6 +12,8 @@ import {
   ApiError,
   checkIdempotency,
   createLogger,
+  currentTraceId,
+  incCounter,
   requireLocation,
   storeIdempotency,
   tokenBucket,
@@ -88,6 +90,7 @@ export function registerLeadRoutes(fastify: FastifyInstance, deps: LeadRoutesDep
     const bucket = await tokenBucket(locationId, 100, 10, deps.redis);
     if (!bucket.allowed) {
       log.warn("lead rate limited", { locationId, traceId });
+      incCounter("leads_rate_limited_total", { locationId });
       throw new ApiError(429, "rate limit exceeded for this location");
     }
 
@@ -134,6 +137,7 @@ export function registerLeadRoutes(fastify: FastifyInstance, deps: LeadRoutesDep
       await storeIdempotency(locationId, idemKey, JSON.stringify(result), deps.redis);
     }
     log.info("lead received", { locationId, traceId, leadId });
+    incCounter("leads_received_total", { locationId });
     return reply.status(201).send(result);
   });
 }

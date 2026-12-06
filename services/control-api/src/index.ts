@@ -3,11 +3,13 @@
  * them for every other service (POST /internal/verify). See routes.ts for
  * the auth rules: every minted token is stored and verified by DB lookup.
  */
+import "./tracing.ts";
 import Fastify from "fastify";
 import {
   createLogger,
   errorHandler,
   getPool,
+  initMetrics,
   registerHealthRoutes,
 } from "@poc1/common";
 import { registerControlRoutes } from "./routes.ts";
@@ -16,6 +18,7 @@ const log = createLogger("control-api");
 const PORT = Number(process.env.PORT ?? "3000");
 
 async function main(): Promise<void> {
+  initMetrics("control-api");
   const tokenSecret = process.env.TOKEN_SECRET;
   if (!tokenSecret) {
     throw new Error("TOKEN_SECRET is not configured");

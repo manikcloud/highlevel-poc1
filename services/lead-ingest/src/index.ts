@@ -4,12 +4,14 @@
  * routes, then listen, so /readyz is truthful (it reports redis + nats).
  * No Postgres in this service.
  */
+import "./tracing.ts";
 import Fastify from "fastify";
 import {
   connectNats,
   createLogger,
   errorHandler,
   getRedisClient,
+  initMetrics,
   registerHealthRoutes,
 } from "@poc1/common";
 import { registerLeadRoutes } from "./routes.ts";
@@ -18,6 +20,7 @@ const log = createLogger("lead-ingest");
 const PORT = Number(process.env.PORT ?? "3001");
 
 async function main(): Promise<void> {
+  initMetrics("lead-ingest");
   const redis = getRedisClient();
   let natsReady = false;
 

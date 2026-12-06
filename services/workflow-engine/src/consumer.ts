@@ -228,14 +228,19 @@ export function createWorkflowHandlers(deps: WorkflowConsumerDeps) {
       return "duplicate";
     }
     const now = (deps.nowFn ?? (() => new Date()))();
+    // Save the lead's ORIGINAL traceId on the execution record so the
+    // scheduler threads it through workflow -> dispatcher -> carrier
+    // instead of minting a fresh one per execution.
+    const traceId = typeof msg.traceId === "string" && msg.traceId ? msg.traceId : undefined;
     const execution = await createExecution(
       deps.pool,
       locationId,
       workflow.id,
       contactId,
       now,
+      traceId,
     );
-    await scheduleExecution(deps.redis, execution.id, now);
+    await scheduleExecution(deps.redis, execution.id, now, traceId);
     log.info("lead.created: enrolled contact in new-lead workflow", {
       locationId,
       traceId: msg.traceId,

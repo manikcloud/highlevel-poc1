@@ -26,7 +26,7 @@
  * would make the retry skip the publish and mark the step succeeded.
  */
 import { randomUUID } from "node:crypto";
-import { createLogger } from "@poc1/common";
+import { createLogger, incCounter } from "@poc1/common";
 import type { NatsMessage, RedisClientLike } from "@poc1/common";
 import type { Execution, PoolLike, WorkflowStep } from "./store.ts";
 import {
@@ -45,6 +45,20 @@ import {
 const log = createLogger("workflow-engine");
 
 export const DUE_SET_KEY = "workflow:due";
+
+/**
+ * The lead's original traceId, keyed by execution id. workflow.executions
+ * has no trace_id column, so the traceId rides in Redis next to the due
+ * set: scheduleExecution writes it, tick reads it back onto the execution
+ * before running it. The key is never deleted on claim — a retry or a
+ * DLQ replay re-schedules the same execution and must keep the same
+ * original traceId.
+ */
+export const TRACE_KEY_PREFIX = "workflow:trace:";
+
+export function traceKey(executionId: string): string {
+  return `${TRACE_KEY_PREFIX}${executionId}`;
+}
 
 /** Retries: 1 initial attempt + 3 retries, then DLQ. */
 export const MAX_ATTEMPTS = 4;
@@ -69,8 +83,12 @@ export async function scheduleExecution(
   redis: SchedulerRedis,
   executionId: string,
   runAt: Date,
+  traceId?: string,
 ): Promise<void> {
   await redis.zadd(DUE_SET_KEY, runAt.getTime(), executionId);
+  if (traceId) {
+    await redis.set(traceKey(executionId), traceId);
+  }
 }
 
 /** Claim every execution due at `now` (removes them from the set). */
@@ -137,7 +155,9 @@ async function runStep(
   step: WorkflowStep,
   now: Date,
 ): Promise<{ nextRunAt: Date }> {
-  const traceId = `workflow:${execution.id}`;
+  // The lead's ORIGINAL traceId (threaded from lead.created via the
+  // execution record + Redis — never a fresh id minted here).
+  const traceId = execution.traceId ?? "unknown";
   switch (step.kind) {
     case "wait": {
       return { nextRunAt: new Date(now.getTime() + (step.seconds ?? 0) * 1000) };
@@ -213,7 +233,9 @@ async function runStep(
 /** Executes the current step of one execution (called for due executions). */
 export async function executeExecution(deps: ExecutorDeps, execution: Execution): Promise<void> {
   const now = (deps.nowFn ?? (() => new Date()))();
-  const traceId = `workflow:${execution.id}`;
+  // The lead's ORIGINAL traceId (threaded from lead.created via the
+  // execution record + Redis — never a fresh id minted here).
+  const traceId = execution.traceId ?? "unknown";
   if (execution.status === "completed" || execution.status === "failed") {
     return;
   }
@@ -227,6 +249,7 @@ export async function executeExecution(deps: ExecutorDeps, execution: Execution)
     execution.status = "failed";
     execution.nextRunAt = null;
     await updateExecution(deps.pool, execution);
+    incCounter("workflow_executions_failed_total", { locationId: execution.locationId });
     return;
   }
   const step = workflow.steps[execution.currentStep];
@@ -234,6 +257,7 @@ export async function executeExecution(deps: ExecutorDeps, execution: Execution)
     execution.status = "completed";
     execution.nextRunAt = null;
     await updateExecution(deps.pool, execution);
+    incCounter("workflow_executions_completed_total", { locationId: execution.locationId });
     return;
   }
   const stepRow = await getOrCreateStepRow(deps.pool, execution.id, execution.currentStep);
@@ -244,10 +268,11 @@ export async function executeExecution(deps: ExecutorDeps, execution: Execution)
     if (isLast) {
       execution.status = "completed";
       execution.nextRunAt = null;
+      incCounter("workflow_executions_completed_total", { locationId: execution.locationId });
     } else {
       execution.currentStep += 1;
       execution.nextRunAt = nextRunAt.toISOString();
-      await scheduleExecution(deps.redis, execution.id, nextRunAt);
+      await scheduleExecution(deps.redis, execution.id, nextRunAt, execution.traceId);
     }
     await updateExecution(deps.pool, execution);
     log.info(`step ${execution.currentStep} ${isLast ? "completed workflow" : "done"}`, {
@@ -264,6 +289,7 @@ export async function executeExecution(deps: ExecutorDeps, execution: Execution)
       execution.status = "failed";
       execution.nextRunAt = null;
       await updateExecution(deps.pool, execution);
+      incCounter("workflow_executions_failed_total", { locationId: execution.locationId });
       await deps.publishDlq({
         ...envelope(execution.locationId, traceId),
         original: {
@@ -289,7 +315,7 @@ export async function executeExecution(deps: ExecutorDeps, execution: Execution)
       await updateStepRow(deps.pool, execution.id, execution.currentStep, "failed", attempts, message);
       execution.nextRunAt = retryAt.toISOString();
       await updateExecution(deps.pool, execution);
-      await scheduleExecution(deps.redis, execution.id, retryAt);
+      await scheduleExecution(deps.redis, execution.id, retryAt, execution.traceId);
       log.warn("step failed, scheduled retry", {
         locationId: execution.locationId,
         traceId,
@@ -311,6 +337,12 @@ export async function tick(deps: ExecutorDeps): Promise<void> {
       const execution = await getExecution(deps.pool, id);
       if (!execution) {
         continue;
+      }
+      // Recover the lead's original traceId (written by scheduleExecution);
+      // the executions table itself has no trace_id column.
+      const storedTraceId = await deps.redis.get(traceKey(id));
+      if (storedTraceId) {
+        execution.traceId = storedTraceId;
       }
       await executeExecution(deps, execution);
     } catch (err) {

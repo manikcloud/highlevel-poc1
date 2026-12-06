@@ -3,11 +3,13 @@
  * four DORA metrics for GET /v1/dora and GET /metrics. See routes.ts for
  * the no-auth rule and jenkins.ts for the best-effort Jenkins poller.
  */
+import "./tracing.ts";
 import Fastify from "fastify";
 import {
   createLogger,
   errorHandler,
   getPool,
+  initMetrics,
 } from "@poc1/common";
 import { registerDoraRoutes } from "./routes.ts";
 import { createJenkinsPoller } from "./jenkins.ts";
@@ -17,6 +19,7 @@ const log = createLogger("dora-exporter");
 const PORT = Number(process.env.PORT ?? "3008");
 
 async function main(): Promise<void> {
+  initMetrics("dora-exporter");
   const pool = getPool("dora");
 
   const fastify = Fastify({ logger: false });

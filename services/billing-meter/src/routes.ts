@@ -15,7 +15,7 @@
  * the first ledger entry).
  */
 import type { FastifyInstance } from "fastify";
-import { ApiError, requireLocation } from "@poc1/common";
+import { ApiError, incCounter, requireLocation } from "@poc1/common";
 import type { PoolLike } from "./store.ts";
 import { getWalletBalance, listLedger, recordLedgerEntry } from "./store.ts";
 
@@ -37,6 +37,8 @@ export function registerBillingRoutes(fastify: FastifyInstance, pool: PoolLike):
     if (result.deduped) {
       return reply.status(200).send({ deduped: true, entry: result.entry, balance: result.balance });
     }
+    // Only a newly recorded entry is a debit; a deduped replay debits nothing.
+    incCounter("wallet_debits_total", { locationId });
     return reply.status(201).send({ entry: result.entry, balance: result.balance });
   });
 

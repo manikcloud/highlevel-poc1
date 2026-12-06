@@ -37,7 +37,7 @@ test("integration: /readyz 200 when all checks pass, 503 naming failures otherwi
   assert.deepEqual([...body.failed].sort(), ["nats", "redis"]);
 });
 
-test("integration: /metrics is plain text with uptime and registered counters", async () => {
+test("integration: /metrics is plain text with prom-client series and registered counters", async () => {
   resetCounters();
   incCounter("leads_accepted_total", { locationId: "loc-1" });
   incCounter("leads_accepted_total", { locationId: "loc-1" });
@@ -46,7 +46,8 @@ test("integration: /metrics is plain text with uptime and registered counters", 
   const res = await app.inject({ method: "GET", url: "/metrics" });
   assert.equal(res.statusCode, 200);
   assert.ok(res.headers["content-type"]?.includes("text/plain"));
-  assert.match(res.body, /process_uptime_seconds \d+\.\d+/);
+  assert.match(res.body, /# TYPE http_request_duration_seconds histogram/);
+  assert.match(res.body, /# TYPE http_requests_total counter/);
   assert.match(res.body, /leads_accepted_total\{locationId="loc-1"\} 2/);
   assert.match(res.body, /leads_accepted_total\{locationId="loc-2"\} 1/);
 });

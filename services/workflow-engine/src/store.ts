@@ -64,6 +64,13 @@ export interface Execution {
   nextRunAt: string | null;
   createdAt: string;
   updatedAt: string;
+  /**
+   * TraceId of the lead.created event that enrolled this execution.
+   * NOT a DB column (migration 003 has none): carried in memory from
+   * createExecution, and persisted in Redis by scheduleExecution so the
+   * scheduler tick can recover it after re-loading the row.
+   */
+  traceId?: string;
 }
 
 export interface ExecutionStepRow {
@@ -160,6 +167,7 @@ export async function createExecution(
   workflowId: string,
   contactId: string,
   nextRunAt: Date,
+  traceId?: string,
 ): Promise<Execution> {
   const res = await pool.query(
     `INSERT INTO workflow.executions (id, location_id, workflow_id, contact_id, status, current_step, next_run_at)
@@ -167,7 +175,13 @@ export async function createExecution(
        RETURNING ${EXECUTION_COLUMNS}`,
     [locationId, workflowId, contactId, nextRunAt.toISOString()],
   );
-  return rowToExecution(res.rows[0]);
+  const execution = rowToExecution(res.rows[0]);
+  // In-memory only (no trace_id column): the caller persists it in Redis
+  // via scheduleExecution so later ticks can recover it.
+  if (traceId) {
+    execution.traceId = traceId;
+  }
+  return execution;
 }
 
 /** Dedupe anchor for at-least-once enrolment: one execution per (location, workflow, contact). */

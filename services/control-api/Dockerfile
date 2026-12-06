@@ -7,6 +7,8 @@ COPY packages/common/package.json ./packages/common/package.json
 COPY services/control-api/package.json ./services/control-api/package.json
 COPY packages/common ./packages/common
 COPY services/control-api ./services/control-api
+WORKDIR /app/packages/common
+RUN npm install --omit=dev
 WORKDIR /app/services/control-api
 RUN npm install --omit=dev \
     && rm -rf /usr/local/lib/node_modules/npm \

@@ -17,7 +17,7 @@
  * LLD-10 targets are documentation only; nothing gates on them.
  */
 import type { FastifyInstance } from "fastify";
-import { ApiError, createLogger, incCounter, renderMetrics } from "@poc1/common";
+import { ApiError, createLogger, renderMetrics } from "@poc1/common";
 import type { PoolLike } from "./store.ts";
 import {
   findIncidentById,
@@ -69,10 +69,9 @@ export function registerDoraRoutes(fastify: FastifyInstance, pool: PoolLike): vo
   });
 
   fastify.get("/metrics", async (_request, reply) => {
-    incCounter("http_requests_total", { route: "/metrics", method: "GET" });
     const metrics = await loadMetrics(pool);
     const lines = [
-      renderMetrics().trimEnd(),
+      (await renderMetrics()).trimEnd(),
       "# HELP dora_deployment_frequency Successful deployments in the last 24 hours (per day)",
       "# TYPE dora_deployment_frequency gauge",
       `dora_deployment_frequency ${metrics.deployFrequencyPerDay}`,

@@ -4,6 +4,7 @@
  * Boot order matters: ensure streams -> connect NATS -> subscribe -> listen,
  * so /readyz is truthful (it reports postgres + nats readiness).
  */
+import "./tracing.ts";
 import Fastify from "fastify";
 import { randomUUID } from "node:crypto";
 import {
@@ -11,6 +12,7 @@ import {
   createLogger,
   errorHandler,
   getPool,
+  initMetrics,
   registerHealthRoutes,
 } from "@poc1/common";
 import { ensureStreams } from "./streams.ts";
@@ -21,6 +23,7 @@ const log = createLogger("contact-crm");
 const PORT = Number(process.env.PORT ?? "3002");
 
 async function main(): Promise<void> {
+  initMetrics("contact-crm");
   const pool = getPool("crm");
   let natsReady = false;
 

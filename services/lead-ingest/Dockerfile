@@ -7,6 +7,8 @@ COPY packages/common/package.json ./packages/common/package.json
 COPY services/lead-ingest/package.json ./services/lead-ingest/package.json
 COPY packages/common ./packages/common
 COPY services/lead-ingest ./services/lead-ingest
+WORKDIR /app/packages/common
+RUN npm install --omit=dev
 WORKDIR /app/services/lead-ingest
 RUN npm install --omit=dev
 ENV PORT=3001

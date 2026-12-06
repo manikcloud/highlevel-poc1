@@ -8,6 +8,7 @@
  * lead.created, and sharing the subject-derived durable would make the two
  * services competing consumers (each event delivered to only one of them).
  */
+import "./tracing.ts";
 import Fastify from "fastify";
 import {
   connectNats,
@@ -15,6 +16,7 @@ import {
   errorHandler,
   getPool,
   getRedisClient,
+  initMetrics,
   registerHealthRoutes,
 } from "@poc1/common";
 import type { NatsMessage } from "@poc1/common";
@@ -29,6 +31,7 @@ const PORT = Number(process.env.PORT ?? "3003");
 const DEMO_WAIT_SECONDS = Number(process.env.DEMO_WAIT_SECONDS ?? "300");
 
 async function main(): Promise<void> {
+  initMetrics("workflow-engine");
   const pool = getPool("workflow");
   const redis = getRedisClient() as unknown as SchedulerRedis;
   let natsReady = false;

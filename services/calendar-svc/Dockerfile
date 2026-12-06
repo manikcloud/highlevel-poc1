@@ -7,6 +7,8 @@ COPY packages/common/package.json ./packages/common/package.json
 COPY services/calendar-svc/package.json ./services/calendar-svc/package.json
 COPY packages/common ./packages/common
 COPY services/calendar-svc ./services/calendar-svc
+WORKDIR /app/packages/common
+RUN npm install --omit=dev
 WORKDIR /app/services/calendar-svc
 RUN npm install --omit=dev
 CMD ["node", "src/index.ts"]

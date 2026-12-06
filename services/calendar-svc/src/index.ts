@@ -4,12 +4,14 @@
  * publishes. Boot order matters: ensure streams -> connect NATS -> listen,
  * so /readyz is truthful (it reports postgres + nats readiness).
  */
+import "./tracing.ts";
 import Fastify from "fastify";
 import {
   connectNats,
   createLogger,
   errorHandler,
   getPool,
+  initMetrics,
   registerHealthRoutes,
 } from "@poc1/common";
 import { ensureStreams } from "./streams.ts";
@@ -19,6 +21,7 @@ const log = createLogger("calendar-svc");
 const PORT = Number(process.env.PORT ?? "3006");
 
 async function main(): Promise<void> {
+  initMetrics("calendar-svc");
   const pool = getPool("calendar");
   let natsReady = false;
 

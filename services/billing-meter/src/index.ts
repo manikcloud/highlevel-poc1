@@ -4,11 +4,13 @@
  * only. POST /internal/ledger is intentionally unauthenticated (internal-
  * only — see routes.ts); the wallet/ledger reads are location-scoped.
  */
+import "./tracing.ts";
 import Fastify from "fastify";
 import {
   createLogger,
   errorHandler,
   getPool,
+  initMetrics,
   registerHealthRoutes,
 } from "@poc1/common";
 import { registerBillingRoutes } from "./routes.ts";
@@ -17,6 +19,7 @@ const log = createLogger("billing-meter");
 const PORT = Number(process.env.PORT ?? "3007");
 
 async function main(): Promise<void> {
+  initMetrics("billing-meter");
   const pool = getPool("billing");
 
   const fastify = Fastify({ logger: false });

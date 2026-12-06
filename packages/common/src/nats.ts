@@ -80,7 +80,12 @@ export function createNatsClient(js: JetStreamClient): NatsClient {
             continue;
           }
           try {
-            await handler(payload);
+            // Trace context restore karo: publisher ne envelope mein
+            // traceparent inject kiya tha — handler usi trace ke andar
+            // chale, taaki spans/logs ek hi traceId se juden.
+            const carrier = payload.traceparent ? { traceparent: payload.traceparent } : {};
+            const ctx = propagation.extract(context.active(), carrier);
+            await context.with(ctx, () => handler(payload));
             m.ack();
           } catch {
             // At-least-once: nack so JetStream redelivers (up to maxDeliver).

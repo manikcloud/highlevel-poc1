@@ -1,11 +1,13 @@
 /**
  * carrier-simulator (port 3005): in-memory fake carrier, NO AUTH, local demo
- * only (see simulator.ts). Health endpoint is /healthz only — no /readyz,
- * no /metrics (per CONTRACT.md): there is no backing infra to report on.
+ * only (see simulator.ts). No backing infra, so /readyz carries no checks
+ * (registerHealthRoutes with no checks); /healthz + /metrics come from
+ * the same helper.
  */
+import "./tracing.ts";
 import { join } from "node:path";
 import Fastify from "fastify";
-import { createLogger, errorHandler } from "@poc1/common";
+import { createLogger, errorHandler, initMetrics, registerHealthRoutes } from "@poc1/common";
 import { createSimulator } from "./simulator.ts";
 import { registerSimulatorRoutes } from "./routes.ts";
 
@@ -13,6 +15,7 @@ const log = createLogger("carrier-simulator");
 const PORT = Number(process.env.PORT ?? "3005");
 
 async function main(): Promise<void> {
+  initMetrics("carrier-simulator");
   // v5: inbox survives restarts. CARRIER_INBOX_FILE overrides the default
   // inbox.json in the service's working directory (start-all.sh runs the
   // service from services/carrier-simulator, so it lands there).
@@ -20,9 +23,8 @@ async function main(): Promise<void> {
   const sim = createSimulator({ inboxFile });
   const fastify = Fastify({ logger: false });
   fastify.setErrorHandler(errorHandler);
-  fastify.get("/healthz", async () => {
-    return { status: "ok" };
-  });
+  // No backing infra: bare call — /healthz + /readyz (no checks) + /metrics.
+  registerHealthRoutes(fastify);
   registerSimulatorRoutes(fastify, sim);
 
   await fastify.listen({ port: PORT, host: "0.0.0.0" });

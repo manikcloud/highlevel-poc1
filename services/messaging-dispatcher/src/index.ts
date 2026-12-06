@@ -6,12 +6,14 @@
  * Boot order: redis -> routes -> streams -> NATS subscribe (explicit
  * durable) -> listen, so /readyz is truthful (redis + nats).
  */
+import "./tracing.ts";
 import Fastify from "fastify";
 import {
   connectNats,
   createLogger,
   errorHandler,
   getRedisClient,
+  initMetrics,
   registerHealthRoutes,
 } from "@poc1/common";
 import { ensureStreams } from "./streams.ts";
@@ -26,6 +28,7 @@ const log = createLogger("messaging-dispatcher");
 const PORT = Number(process.env.PORT ?? "3004");
 
 async function main(): Promise<void> {
+  initMetrics("messaging-dispatcher");
   const redis = getRedisClient();
   let natsReady = false;
 

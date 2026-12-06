@@ -20,6 +20,25 @@ pipeline {
   }
 
   stages {
+    stage('Pre-Stage: Check Main Environment') {
+      steps {
+        sh '''
+          set -eu
+          # Infra (postgres/redis/nats) auto-starts via the Docker socket if down.
+          # App services + UI run via npm on the Mac host (./start-all.sh) -
+          # Jenkins cannot start host processes, so this stage waits for them.
+          docker compose up -d postgres redis nats
+          echo "Waiting for main env: host.docker.internal:3000-3008 and UI :8090 ..."
+          for p in 3000 3001 3002 3003 3004 3005 3006 3007 3008; do
+            for i in $(seq 1 30); do curl -fsS "http://host.docker.internal:$p/healthz" >/dev/null && break || sleep 2; done
+            curl -fsS "http://host.docker.internal:$p/healthz" >/dev/null
+          done
+          curl -fsS http://host.docker.internal:8090/ >/dev/null
+          echo "Main env is up."
+        '''
+      }
+    }
+
     stage('Secret Scan - Gitleaks') {
       steps {
         sh 'gitleaks git --log-opts=HEAD --redact=100 --verbose --no-banner --no-color .'

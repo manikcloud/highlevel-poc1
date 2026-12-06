@@ -15,7 +15,7 @@
  * counts — billing must never block delivery.
  */
 import { randomUUID } from "node:crypto";
-import { checkIdempotency, createLogger, storeIdempotency } from "@poc1/common";
+import { checkIdempotency, createLogger, incCounter, storeIdempotency } from "@poc1/common";
 import type { NatsMessage, RedisClientLike } from "@poc1/common";
 import type { ContactRef } from "./contact.ts";
 import { ContactLookupError } from "./contact.ts";
@@ -229,6 +229,7 @@ export async function deliverMessage(
       original: { ...req, error: reason },
     });
     log.error("send failed: contact could not be resolved", { ...logCtx, error: reason });
+    incCounter("messages_failed_total", { locationId: req.locationId, channel: req.channel });
     return "failed";
   }
 
@@ -266,11 +267,13 @@ export async function deliverMessage(
     const maxAttempts = deps.maxAttempts ?? MAX_SEND_ATTEMPTS;
     let lastReason = "unknown";
     for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      incCounter("messages_sent_total", { locationId: req.locationId, channel: req.channel });
       const result = await callCarrier(deps, req, to);
       if (result.delivered) {
         await deps.publish("message.delivered", receipt(deps, req, "delivered"));
         await postBilling(deps, req);
         log.info("message delivered", { ...logCtx, channel: req.channel });
+        incCounter("messages_delivered_total", { locationId: req.locationId, channel: req.channel });
         return "delivered";
       }
       lastReason = result.reason ?? "carrier failure";
@@ -285,6 +288,7 @@ export async function deliverMessage(
     });
     await deps.publish("message.failed", receipt(deps, req, "failed", lastReason));
     log.error("send failed after retries, sent to DLQ", { ...logCtx, error: lastReason });
+    incCounter("messages_failed_total", { locationId: req.locationId, channel: req.channel });
     return "failed";
   } finally {
     release();

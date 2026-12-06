@@ -7,6 +7,8 @@ COPY packages/common/package.json ./packages/common/package.json
 COPY services/workflow-engine/package.json ./services/workflow-engine/package.json
 COPY packages/common ./packages/common
 COPY services/workflow-engine ./services/workflow-engine
+WORKDIR /app/packages/common
+RUN npm install --omit=dev
 WORKDIR /app/services/workflow-engine
 RUN npm install --omit=dev
 CMD ["node", "src/index.ts"]
