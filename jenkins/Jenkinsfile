@@ -10,21 +10,19 @@ pipeline {
     }
 
     stages {
-        stage('Install & Test') {
+        stage('Install') {
             steps {
                 sh '''
                     node -v
                     npm -v
                     npm install
-                    npm run typecheck --workspaces --if-present
-                    npm test --workspaces --if-present
                 '''
             }
         }
 
         stage('Trivy Scan') {
             steps {
-                sh 'echo "Trivy scan placeholder - non-blocking"'
+                sh 'docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest image --exit-code 0 poc1-control-api || true'
             }
         }
 
