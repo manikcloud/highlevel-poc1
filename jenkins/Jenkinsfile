@@ -85,21 +85,45 @@ pipeline {
       }
     }
 
-    stage('Scan Control API Image for Vulnerabilities - Trivy') {
+    stage('Build Service Container Images - Docker') {
       steps {
-        sh 'docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest image --exit-code 0 poc1-control-api || true'
+        dir('container-security') {
+          deleteDir()
+        }
+        sh '''
+          set -eu
+          mkdir -p container-security
+          for svc in control-api lead-ingest contact-crm workflow-engine messaging-dispatcher carrier-simulator calendar-svc billing-meter dora-exporter; do
+            image_tag="poc1-${svc}:${GIT_COMMIT}-${BUILD_NUMBER}"
+            docker build -t "poc1-${svc}:latest" -t "$image_tag" -f "services/${svc}/Dockerfile" .
+            image_id=$(docker image inspect --format '{{.Id}}' "$image_tag")
+            printf '%s %s %s\\n' "$svc" "$image_tag" "$image_id" >> container-security/images.txt
+          done
+        '''
       }
     }
 
-    stage('Build Service Container Images - Docker') {
+    stage('Scan Built Container Images - Trivy') {
       steps {
         sh '''
           set -eu
-          for svc in control-api lead-ingest contact-crm workflow-engine messaging-dispatcher carrier-simulator calendar-svc billing-meter dora-exporter; do
-            echo "=== building poc1-${svc} ==="
-            docker build -t "poc1-${svc}:latest" -f "services/${svc}/Dockerfile" .
-          done
+          trivy_image='aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36'
+          while read -r service image_tag image_id; do
+            echo "Scanning $service: $image_tag ($image_id)"
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+              -v poc1-trivy-cache:/root/.cache/trivy "$trivy_image" image \
+              --image-src docker --scanners vuln --list-all-pkgs --format json \
+              --exit-code 0 "$image_id" > "container-security/$service.json"
+            docker run --rm -i "$trivy_image" convert --format sarif /dev/stdin \
+              < "container-security/$service.json" > "container-security/$service.sarif"
+            docker run --rm -i "$trivy_image" convert --format cyclonedx /dev/stdin \
+              < "container-security/$service.json" > "container-security/$service.cdx.json"
+          done < container-security/images.txt
+          node scripts/trivy-jenkins-report.mjs
         '''
+        recordIssues id: 'container-security', name: 'Container Security - Trivy', failOnError: true,
+          sourceCodeRetention: 'NEVER', tools: [sarif(pattern: 'container-security/jenkins.sarif')]
+        archiveArtifacts artifacts: 'container-security/*'
       }
     }
   }
