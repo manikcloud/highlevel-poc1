@@ -22,6 +22,7 @@ RUN jenkins-plugin-cli --plugins \
     docker-plugin \
     pipeline-utility-steps \
     pipeline-stage-view \
+    pipeline-dora-metrics:65.vd3d7fedf5339 \
     workflow-aggregator \
     credentials \
     blueocean \
