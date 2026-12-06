@@ -4,54 +4,57 @@
 # Base compose sets fixed container_name poc1-<service>, a fixed network name
 # poc1 and fixed volume names - all must be overridden here, otherwise the
 # test containers collide with the running main-project containers.
+# NOTE: Compose MERGES ports from multiple files - without !override the base
+# host ports (3000-3008, 5432, 6379, 4222, 8222) stay bound and clash with
+# the running main project. !override replaces them.
 name: poc1-test
 services:
   postgres:
     container_name: poc1-test-postgres
-    ports: ["55432:5432"]
-    volumes: ["poc1-test-pgdata:/var/lib/postgresql/data", "./db/migrations:/docker-entrypoint-initdb.d:ro"]
+    ports: !override ["55432:5432"]
+    volumes: !override ["poc1-test-pgdata:/var/lib/postgresql/data", "./db/migrations:/docker-entrypoint-initdb.d:ro"]
   redis:
     container_name: poc1-test-redis
-    ports: ["56379:6379"]
-    volumes: ["poc1-test-redisdata:/data"]
+    ports: !override ["56379:6379"]
+    volumes: !override ["poc1-test-redisdata:/data"]
   nats:
     container_name: poc1-test-nats
-    ports: ["54222:4222", "58222:8222"]
-    volumes: ["poc1-test-natsdata:/data"]
+    ports: !override ["54222:4222", "58222:8222"]
+    volumes: !override ["poc1-test-natsdata:/data"]
   control-api:
     container_name: poc1-test-control-api
-    ports: ["3100:3000"]
+    ports: !override ["3100:3000"]
   lead-ingest:
     container_name: poc1-test-lead-ingest
-    ports: ["3101:3001"]
+    ports: !override ["3101:3001"]
   contact-crm:
     container_name: poc1-test-contact-crm
-    ports: ["3102:3002"]
+    ports: !override ["3102:3002"]
   workflow-engine:
     container_name: poc1-test-workflow-engine
-    ports: ["3103:3003"]
+    ports: !override ["3103:3003"]
   messaging-dispatcher:
     container_name: poc1-test-messaging-dispatcher
-    ports: ["3104:3004"]
+    ports: !override ["3104:3004"]
   carrier-simulator:
     container_name: poc1-test-carrier-simulator
-    ports: ["3105:3005"]
+    ports: !override ["3105:3005"]
   calendar-svc:
     container_name: poc1-test-calendar-svc
-    ports: ["3106:3006"]
+    ports: !override ["3106:3006"]
   billing-meter:
     container_name: poc1-test-billing-meter
-    ports: ["3107:3007"]
+    ports: !override ["3107:3007"]
   dora-exporter:
     container_name: poc1-test-dora-exporter
-    ports: ["3108:3008"]
+    ports: !override ["3108:3008"]
   ui:
     build: { context: ./ui, dockerfile: Dockerfile }
     container_name: poc1-test-ui
     environment:
       PORT: "8090"
       SERVICE_HOSTS: '{"control-api":"control-api","lead-ingest":"lead-ingest","contact-crm":"contact-crm","workflow-engine":"workflow-engine","messaging-dispatcher":"messaging-dispatcher","carrier-simulator":"carrier-simulator","calendar-svc":"calendar-svc","billing-meter":"billing-meter","dora-exporter":"dora-exporter"}'
-    ports: ["8091:8090"]
+    ports: !override ["8091:8090"]
     depends_on: [control-api, lead-ingest, contact-crm, workflow-engine, messaging-dispatcher, carrier-simulator, calendar-svc, billing-meter, dora-exporter]
     networks: [poc1]
 networks:
