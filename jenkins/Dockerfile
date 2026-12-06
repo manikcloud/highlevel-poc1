@@ -12,7 +12,7 @@ RUN curl -fsSL https://nodejs.org/dist/v24.11.0/node-v24.11.0-linux-arm64.tar.xz
     && tar -xJf /tmp/node.tar.xz -C /usr/local --strip-components=1 \
     && rm /tmp/node.tar.xz \
     && node -v && npm -v
-
+    
 RUN jenkins-plugin-cli --plugins \
     git \
     github \
@@ -31,8 +31,6 @@ RUN jenkins-plugin-cli --plugins \
     test-results-analyzer \
     warnings-ng \
     sonar \
-    dora-metrics \
-    devops-metrics \
     email-ext \
     slack
 
