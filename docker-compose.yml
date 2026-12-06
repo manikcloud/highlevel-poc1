@@ -84,6 +84,8 @@ services:
       dockerfile: Dockerfile
     user: root
     container_name: poc1-jenkins
+    environment:
+      JAVA_OPTS: "-Dhudson.model.DirectoryBrowserSupport.CSP="    
     ports:
       - "8080:8080"
       - "50000:50000"
