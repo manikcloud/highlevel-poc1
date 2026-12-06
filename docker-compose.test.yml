@@ -1,24 +1,50 @@
-# Test env: same services as docker-compose.yml, different ports + own volumes.
-# Run: docker compose -f docker-compose.yml -f docker-compose.test.yml -p poc1-test up -d
+# Test env: same services as docker-compose.yml, different ports + own volumes/network/names.
+# Run: docker compose -f docker-compose.yml -f docker-compose.test.yml -p poc1-test up -d <services>
 # Never run plain `docker compose down` in Jenkins - it would stop Jenkins itself.
+# Base compose sets fixed container_name poc1-<service>, a fixed network name
+# poc1 and fixed volume names - all must be overridden here, otherwise the
+# test containers collide with the running main-project containers.
 name: poc1-test
 services:
   postgres:
+    container_name: poc1-test-postgres
     ports: ["55432:5432"]
     volumes: ["poc1-test-pgdata:/var/lib/postgresql/data", "./db/migrations:/docker-entrypoint-initdb.d:ro"]
   redis:
+    container_name: poc1-test-redis
     ports: ["56379:6379"]
+    volumes: ["poc1-test-redisdata:/data"]
   nats:
+    container_name: poc1-test-nats
     ports: ["54222:4222", "58222:8222"]
-  control-api: { ports: ["3100:3000"] }
-  lead-ingest: { ports: ["3101:3001"] }
-  contact-crm: { ports: ["3102:3002"] }
-  workflow-engine: { ports: ["3103:3003"] }
-  messaging-dispatcher: { ports: ["3104:3004"] }
-  carrier-simulator: { ports: ["3105:3005"] }
-  calendar-svc: { ports: ["3106:3006"] }
-  billing-meter: { ports: ["3107:3007"] }
-  dora-exporter: { ports: ["3108:3008"] }
+    volumes: ["poc1-test-natsdata:/data"]
+  control-api:
+    container_name: poc1-test-control-api
+    ports: ["3100:3000"]
+  lead-ingest:
+    container_name: poc1-test-lead-ingest
+    ports: ["3101:3001"]
+  contact-crm:
+    container_name: poc1-test-contact-crm
+    ports: ["3102:3002"]
+  workflow-engine:
+    container_name: poc1-test-workflow-engine
+    ports: ["3103:3003"]
+  messaging-dispatcher:
+    container_name: poc1-test-messaging-dispatcher
+    ports: ["3104:3004"]
+  carrier-simulator:
+    container_name: poc1-test-carrier-simulator
+    ports: ["3105:3005"]
+  calendar-svc:
+    container_name: poc1-test-calendar-svc
+    ports: ["3106:3006"]
+  billing-meter:
+    container_name: poc1-test-billing-meter
+    ports: ["3107:3007"]
+  dora-exporter:
+    container_name: poc1-test-dora-exporter
+    ports: ["3108:3008"]
   ui:
     build: { context: ./ui, dockerfile: Dockerfile }
     container_name: poc1-test-ui
@@ -28,5 +54,10 @@ services:
     ports: ["8091:8090"]
     depends_on: [control-api, lead-ingest, contact-crm, workflow-engine, messaging-dispatcher, carrier-simulator, calendar-svc, billing-meter, dora-exporter]
     networks: [poc1]
+networks:
+  poc1:
+    name: poc1-test
 volumes:
   poc1-test-pgdata: {}
+  poc1-test-redisdata: {}
+  poc1-test-natsdata: {}
