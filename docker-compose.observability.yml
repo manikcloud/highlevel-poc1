@@ -51,11 +51,13 @@ services:
   alloy:
     image: grafana/alloy:v1.22.0
     container_name: poc1-alloy
+    ports:
+      - "127.0.0.1:12345:12345"
     volumes:
       - ./observability/config.alloy:/etc/alloy/config.alloy:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - poc1-alloy-data:/var/lib/alloy
-    command: ["run", "--storage.path=/var/lib/alloy", "/etc/alloy/config.alloy"]
+    command: ["run", "--server.http.listen-addr=0.0.0.0:12345", "--storage.path=/var/lib/alloy", "/etc/alloy/config.alloy"]
     depends_on:
       - loki
     networks:
