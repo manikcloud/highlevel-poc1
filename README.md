@@ -20,7 +20,7 @@ Local demo of a multi-tenant messaging + durable workflow engine, inspired by Hi
 - [Quick start (Mac, Docker Desktop)](#quick-start-mac-docker-desktop)
 - [Demo walkthrough](#demo-walkthrough)
 - [Jenkins setup](#jenkins-setup) · [Jenkins reports](jenkins/README.md)
-- [Observability quick start and diagram](observability/README.md)
+- [Observability setup, UI links, and interview walkthrough](observability/README.md)
 - [Jenkins Dockerfile](#jenkins-dockerfile)
 - [CI/CD pipeline](#cicd-pipeline)
 - [Test environment](#test-environment)
