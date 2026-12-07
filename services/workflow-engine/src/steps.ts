@@ -10,7 +10,7 @@ export const STEP_KINDS = ["wait", "send_sms", "send_email", "move_pipeline", "w
 export const DEFAULT_WORKFLOW_NAME = "new-lead";
 
 export const REVIEW_SMS_BODY =
-  "Thank you for visiting! We would love your feedback — please leave us a review.";
+  "Thanks for visiting our demo! We would love your feedback — please leave us a review.";
 
 function fail(message: string): never {
   throw new ApiError(400, message);
