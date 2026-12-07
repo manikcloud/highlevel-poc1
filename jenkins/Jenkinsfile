@@ -112,9 +112,10 @@ pipeline {
         sh '''
           set -eu
           mkdir -p container-security
+          job_key=$(printf '%s' "$JOB_NAME" | sha256sum | cut -c1-12)
           for svc in control-api lead-ingest contact-crm workflow-engine messaging-dispatcher carrier-simulator calendar-svc billing-meter dora-exporter; do
-            image_tag="poc1-${svc}:${GIT_COMMIT}-${BUILD_NUMBER}"
-            docker build -t "poc1-${svc}:latest" -t "$image_tag" -f "services/${svc}/Dockerfile" .
+            image_tag="poc1-${svc}:${GIT_COMMIT}-${job_key}-${BUILD_NUMBER}"
+            docker build -t "$image_tag" -f "services/${svc}/Dockerfile" .
             image_id=$(docker image inspect --format '{{.Id}}' "$image_tag")
             printf '%s %s %s\n' "$svc" "$image_tag" "$image_id" >> container-security/images.txt
           done

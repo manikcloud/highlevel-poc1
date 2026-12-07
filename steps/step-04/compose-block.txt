@@ -4,7 +4,7 @@
     build:
       context: .
       dockerfile: services/contact-crm/Dockerfile
-    image: poc1-contact-crm:latest
+    image: poc1-contact-crm:${POC1_IMAGE_TAG:-local}
     container_name: poc1-contact-crm
     environment:
       PORT: "3002"

@@ -113,7 +113,7 @@ services:
     build:
       context: .
       dockerfile: services/control-api/Dockerfile
-    image: poc1-control-api:latest
+    image: poc1-control-api:${POC1_IMAGE_TAG:-local}
     container_name: poc1-control-api
     environment:
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
@@ -154,7 +154,7 @@ services:
     build:
       context: .
       dockerfile: services/lead-ingest/Dockerfile
-    image: poc1-lead-ingest:latest
+    image: poc1-lead-ingest:${POC1_IMAGE_TAG:-local}
     container_name: poc1-lead-ingest
     environment:
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
@@ -194,7 +194,7 @@ services:
     build:
       context: .
       dockerfile: services/contact-crm/Dockerfile
-    image: poc1-contact-crm:latest
+    image: poc1-contact-crm:${POC1_IMAGE_TAG:-local}
     container_name: poc1-contact-crm
     environment:
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
@@ -235,7 +235,7 @@ services:
     build:
       context: .
       dockerfile: services/workflow-engine/Dockerfile
-    image: poc1-workflow-engine:latest
+    image: poc1-workflow-engine:${POC1_IMAGE_TAG:-local}
     container_name: poc1-workflow-engine
     environment:
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
@@ -276,7 +276,7 @@ services:
     build:
       context: .
       dockerfile: services/messaging-dispatcher/Dockerfile
-    image: poc1-messaging-dispatcher:latest
+    image: poc1-messaging-dispatcher:${POC1_IMAGE_TAG:-local}
     container_name: poc1-messaging-dispatcher
     environment:
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
@@ -316,7 +316,7 @@ services:
     build:
       context: .
       dockerfile: services/carrier-simulator/Dockerfile
-    image: poc1-carrier-simulator:latest
+    image: poc1-carrier-simulator:${POC1_IMAGE_TAG:-local}
     container_name: poc1-carrier-simulator
     environment:
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
@@ -356,7 +356,7 @@ services:
     build:
       context: .
       dockerfile: services/calendar-svc/Dockerfile
-    image: poc1-calendar-svc:latest
+    image: poc1-calendar-svc:${POC1_IMAGE_TAG:-local}
     container_name: poc1-calendar-svc
     environment:
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
@@ -397,7 +397,7 @@ services:
     build:
       context: .
       dockerfile: services/billing-meter/Dockerfile
-    image: poc1-billing-meter:latest
+    image: poc1-billing-meter:${POC1_IMAGE_TAG:-local}
     container_name: poc1-billing-meter
     environment:
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
@@ -438,7 +438,7 @@ services:
     build:
       context: .
       dockerfile: services/dora-exporter/Dockerfile
-    image: poc1-dora-exporter:latest
+    image: poc1-dora-exporter:${POC1_IMAGE_TAG:-local}
     container_name: poc1-dora-exporter
     environment:
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
