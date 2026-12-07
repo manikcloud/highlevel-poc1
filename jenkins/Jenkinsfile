@@ -112,10 +112,11 @@ pipeline {
         sh '''
           set -eu
           mkdir -p container-security
+          commit_short=$(printf '%s' "$GIT_COMMIT" | cut -c1-7)
           job_key=$(printf '%s' "$JOB_NAME" | sha256sum | cut -c1-12)
           for svc in control-api lead-ingest contact-crm workflow-engine messaging-dispatcher carrier-simulator calendar-svc billing-meter dora-exporter; do
-            image_tag="poc1-${svc}:${GIT_COMMIT}-${job_key}-${BUILD_NUMBER}"
-            docker build -t "$image_tag" -f "services/${svc}/Dockerfile" .
+            image_tag="poc1-${svc}:${commit_short}-${job_key}-${BUILD_NUMBER}"
+            docker build --label "org.opencontainers.image.revision=$GIT_COMMIT" -t "$image_tag" -f "services/${svc}/Dockerfile" .
             image_id=$(docker image inspect --format '{{.Id}}' "$image_tag")
             printf '%s %s %s\n' "$svc" "$image_tag" "$image_id" >> container-security/images.txt
           done
@@ -156,17 +157,33 @@ pipeline {
     stage('OWASP ZAP Baseline') {
       steps {
         sh '''
-          touch zap-report.html
-          chmod 666 zap-report.html
-          docker run --rm --user 0 -v poc1-jenkins-home:/zap/wrk:rw ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t http://host.docker.internal:8090 -r workspace/poc1-pipeline/zap-report.html || echo "ZAP exit code $? - see report"
-          ls -lh zap-report.html
+          set -eu
+          report="$PWD/zap-report.html"
+          relative_report="${report#"$JENKINS_HOME"/}"
+          test "$relative_report" != "$report"
+          rm -f "$report"
+
+          zap_status=0
+          docker run --rm --user "$(id -u):$(id -g)" \
+            -v poc1-jenkins-home:/zap/wrk:rw \
+            ghcr.io/zaproxy/zaproxy:stable zap-baseline.py \
+            -t http://host.docker.internal:8090 -r "$relative_report" || zap_status=$?
+          echo "ZAP exit code: $zap_status"
+          case "$zap_status" in
+            0|1|2) ;;
+            *) exit "$zap_status" ;;
+          esac
+          if [ ! -s "$report" ]; then
+            echo "ZAP did not generate a non-empty report in $PWD" >&2
+            exit 1
+          fi
         '''
+        publishHTML([allowMissing: false, alwaysLinkToLastBuild: true, keepAll: true, reportDir: '.', reportFiles: 'zap-report.html', reportName: 'OWASP ZAP Report'])
       }
     }
   }
   post {
     always {
-      publishHTML([allowMissing: true, alwaysLinkToLastBuild: true, keepAll: true, reportDir: '.', reportFiles: 'zap-report.html', reportName: 'OWASP ZAP Report'])
       script {
         def commit = env.GIT_COMMIT ?: 'manual'
         def status = currentBuild.currentResult ?: 'UNKNOWN'

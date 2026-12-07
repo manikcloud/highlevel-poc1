@@ -34,11 +34,11 @@ A Git push is picked up by Jenkins SCM polling, or you can start the job manuall
 | **Scan Built Container Images — Trivy** | Inspects the recorded image IDs for vulnerable operating-system and application packages. It publishes each scan and a CycloneDX software bill of materials (SBOM), an inventory of packages in the image. | **Container Security – Trivy Warnings** and **Build Artifacts → container-security** |
 | **Smoke Test** | Sends a sample lead and checks that CRM stores it, the workflow completes, and an SMS reaches the simulated inbox. | **Console Output** lists the journey checks. |
 | **Tenant-Isolation Test** | Verifies a token can read its own location's data and gets HTTP `403` for another location's data. | **Console Output** shows the access checks. |
-| **OWASP ZAP Baseline** | Crawls the running demo UI on port `8090` and passively checks its HTTP responses. | **OWASP ZAP Report** when the HTML report was generated. Check **Console Output** for scan status. |
+| **OWASP ZAP Baseline** | Crawls the running demo UI on port `8090` and passively checks its HTTP responses. | **OWASP ZAP Report** for the current build. Check **Console Output** for scan status. |
 
 ## Image tags
 
-Jenkins assigns each image a tag in the form `poc1-<service>:<commit-sha>-<job-hash>-<build-number>`. The job hash keeps a branch job and the main job from sharing a tag when both build the same commit under the same build number. Use `container-security/images.txt` to match the tag and local image ID to the scan.
+Jenkins assigns each image a tag in the form `poc1-<service>:<7-character-commit-sha>-<job-hash>-<build-number>`. The job hash keeps a branch job and the main job from sharing a tag when both build the same commit under the same build number. The full commit SHA is stored in the `org.opencontainers.image.revision` image label. Use `container-security/images.txt` to match the tag and local image ID to the scan.
 
 Docker Compose defaults to `:local` for developer builds. To use a Jenkins build on the same Docker daemon, copy its tag suffix from the manifest into `POC1_IMAGE_TAG` and run Compose with `--no-build --pull never`. Only select services whose images are already available locally.
 
@@ -46,7 +46,7 @@ Docker Compose defaults to `:local` for developer builds. To use a Jenkins build
 
 - **Required checks** stop the pipeline on failure. These include the environment check, Gitleaks, dependency installation, type checks, unit tests, the image build, and smoke and tenant-isolation tests.
 - **Semgrep, npm audit, and Trivy findings** are currently informational. Scan or report-processing errors fail their stages. Use the linked reports to review findings before defining a release policy.
-- **ZAP is advisory.** Jenkins records its exit code in the console and allows a missing report. Open the HTML report or review the scan log before treating the runtime scan as complete.
+- **ZAP is advisory.** Jenkins records its exit code in the console and publishes the HTML report from the current job workspace. Findings are advisory. A scanner execution error or a missing or empty report fails the stage.
 - **The runtime checks use the app already running on ports `3000–3008` and the UI on `8090`.** The current job builds and scans candidate images but does not deploy those image IDs for the runtime checks. The image manifest proves what Trivy scanned. It does not prove what the smoke test or ZAP exercised.
 
 ## Run and verify locally
