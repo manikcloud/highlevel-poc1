@@ -14,6 +14,7 @@ services:
       - "--storage.tsdb.path=/prometheus"
     networks:
       - poc1-obs
+      - poc1-app
 
   grafana:
     image: grafana/grafana:11.6.0
@@ -25,7 +26,8 @@ services:
       GF_SECURITY_ADMIN_PASSWORD: pocpass
     volumes:
       - poc1-grafana-data:/var/lib/grafana
-      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./observability/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
       - ./observability/grafana/dashboards:/etc/grafana/dashboards:ro
     depends_on:
       - prometheus
@@ -46,17 +48,25 @@ services:
     networks:
       - poc1-obs
 
-  promtail:
-    image: grafana/promtail:3.3.0
-    container_name: poc1-promtail
+  alloy:
+    image: grafana/alloy:v1.22.0
+    container_name: poc1-alloy
     volumes:
-      - ./observability/promtail-config.yaml:/etc/promtail/config.yml:ro
-      - ./logs:/var/log/poc1:ro
-    command: -config.file=/etc/promtail/config.yml
+      - ./observability/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - poc1-alloy-data:/var/lib/alloy
+    command: ["run", "--storage.path=/var/lib/alloy", "/etc/alloy/config.alloy"]
     depends_on:
       - loki
     networks:
       - poc1-obs
+
+  tempo-init:
+    image: busybox:1.37.0
+    user: "0:0"
+    volumes:
+      - poc1-tempo-data:/tmp/tempo
+    command: ["sh", "-ec", "mkdir -p /tmp/tempo/blocks /tmp/tempo/wal; chown 10001:10001 /tmp/tempo /tmp/tempo/blocks /tmp/tempo/wal"]
 
   tempo:
     image: grafana/tempo:2.6.0
@@ -69,10 +79,16 @@ services:
       - ./observability/tempo.yaml:/etc/tempo.yaml:ro
       - poc1-tempo-data:/tmp/tempo
     command: ["-config.file=/etc/tempo.yaml"]
+    depends_on:
+      tempo-init:
+        condition: service_completed_successfully
     networks:
       - poc1-obs
+      - poc1-app
 
 volumes:
+  poc1-alloy-data:
+    name: poc1-alloy-data
   poc1-prometheus-data:
     name: poc1-prometheus-data
   poc1-grafana-data:
@@ -85,3 +101,6 @@ volumes:
 networks:
   poc1-obs:
     name: poc1-obs
+  poc1-app:
+    external: true
+    name: poc1

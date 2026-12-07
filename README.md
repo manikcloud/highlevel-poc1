@@ -19,7 +19,8 @@ Local demo of a multi-tenant messaging + durable workflow engine, inspired by Hi
 - [Services](#services)
 - [Quick start (Mac, Docker Desktop)](#quick-start-mac-docker-desktop)
 - [Demo walkthrough](#demo-walkthrough)
-- [Jenkins setup](#jenkins-setup)
+- [Jenkins setup](#jenkins-setup) · [Jenkins reports](jenkins/README.md)
+- [Observability quick start and diagram](observability/README.md)
 - [Jenkins Dockerfile](#jenkins-dockerfile)
 - [CI/CD pipeline](#cicd-pipeline)
 - [Test environment](#test-environment)
@@ -462,7 +463,6 @@ Unit tests: 148/148 pass in the VM (common 15, billing 7, calendar 9, carrier 12
 
 - **Kubernetes (k3d):** services currently run in Docker Compose + npm on the host, NOT in K8s. Next: deploy the same 9 services to k3d.
 - **Global control plane / regional failover:** full multi-region failover cannot be done on a Mac. Local simulation only: tenant→region placement, residency check (451 on wrong region), failover controller with 2 k3d namespaces as regions.
-- **Prometheus/Grafana:** `/metrics` exists on every service, but no Grafana dashboard is built yet.
 - **Calendar / billing / DORA end-to-end demo via UI:** the services exist and are healthy, but booking → complete → review SMS, wallet/ledger and the DORA dashboard have not been demoed end to end via the UI yet.
 
 ## Repo layout

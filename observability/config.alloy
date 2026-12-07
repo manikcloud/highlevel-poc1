@@ -1,0 +1,49 @@
+discovery.docker "poc1" {
+  host             = "unix:///var/run/docker.sock"
+  refresh_interval = "5s"
+
+  filter {
+    name   = "label"
+    values = ["com.docker.compose.project=poc1"]
+  }
+}
+
+discovery.relabel "poc1" {
+  targets = discovery.docker.poc1.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    regex         = "control-api|lead-ingest|contact-crm|workflow-engine|messaging-dispatcher|carrier-simulator|calendar-svc|billing-meter|dora-exporter"
+    action        = "keep"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service"
+  }
+}
+
+loki.source.docker "poc1" {
+  host       = "unix:///var/run/docker.sock"
+  targets    = discovery.relabel.poc1.output
+  labels     = { job = "poc1-services" }
+  forward_to = [loki.process.poc1.receiver]
+}
+
+loki.process "poc1" {
+  forward_to = [loki.write.local.receiver]
+
+  stage.json {
+    expressions = { level = "level" }
+  }
+
+  stage.labels {
+    values = { level = "level" }
+  }
+}
+
+loki.write "local" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

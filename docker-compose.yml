@@ -116,6 +116,7 @@ services:
     image: poc1-control-api:latest
     container_name: poc1-control-api
     environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
       PORT: "3000"
       PG_SCHEMA: control
       DATABASE_URL: ${DATABASE_URL:-postgres://poc:poc@postgres:5432/poc1}
@@ -140,7 +141,7 @@ services:
       nats:
         condition: service_started
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:3000/healthz"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/healthz"]
       interval: 10s
       timeout: 5s
       retries: 12
@@ -156,6 +157,7 @@ services:
     image: poc1-lead-ingest:latest
     container_name: poc1-lead-ingest
     environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
       PORT: "3001"
       DATABASE_URL: ${DATABASE_URL:-postgres://poc:poc@postgres:5432/poc1}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379}
@@ -179,7 +181,7 @@ services:
       nats:
         condition: service_started
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:3001/healthz"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3001/healthz"]
       interval: 10s
       timeout: 5s
       retries: 12
@@ -195,6 +197,7 @@ services:
     image: poc1-contact-crm:latest
     container_name: poc1-contact-crm
     environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
       PORT: "3002"
       PG_SCHEMA: crm
       DATABASE_URL: ${DATABASE_URL:-postgres://poc:poc@postgres:5432/poc1}
@@ -219,7 +222,7 @@ services:
       nats:
         condition: service_started
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:3002/healthz"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3002/healthz"]
       interval: 10s
       timeout: 5s
       retries: 12
@@ -235,6 +238,7 @@ services:
     image: poc1-workflow-engine:latest
     container_name: poc1-workflow-engine
     environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
       PORT: "3003"
       PG_SCHEMA: workflow
       DATABASE_URL: ${DATABASE_URL:-postgres://poc:poc@postgres:5432/poc1}
@@ -259,7 +263,7 @@ services:
       nats:
         condition: service_started
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:3003/healthz"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3003/healthz"]
       interval: 10s
       timeout: 5s
       retries: 12
@@ -275,6 +279,7 @@ services:
     image: poc1-messaging-dispatcher:latest
     container_name: poc1-messaging-dispatcher
     environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
       PORT: "3004"
       DATABASE_URL: ${DATABASE_URL:-postgres://poc:poc@postgres:5432/poc1}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379}
@@ -298,7 +303,7 @@ services:
       nats:
         condition: service_started
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:3004/healthz"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3004/healthz"]
       interval: 10s
       timeout: 5s
       retries: 12
@@ -314,6 +319,7 @@ services:
     image: poc1-carrier-simulator:latest
     container_name: poc1-carrier-simulator
     environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
       PORT: "3005"
       DATABASE_URL: ${DATABASE_URL:-postgres://poc:poc@postgres:5432/poc1}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379}
@@ -337,7 +343,7 @@ services:
       nats:
         condition: service_started
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:3005/healthz"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3005/healthz"]
       interval: 10s
       timeout: 5s
       retries: 12
@@ -353,6 +359,7 @@ services:
     image: poc1-calendar-svc:latest
     container_name: poc1-calendar-svc
     environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
       PORT: "3006"
       PG_SCHEMA: calendar
       DATABASE_URL: ${DATABASE_URL:-postgres://poc:poc@postgres:5432/poc1}
@@ -377,7 +384,7 @@ services:
       nats:
         condition: service_started
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:3006/healthz"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3006/healthz"]
       interval: 10s
       timeout: 5s
       retries: 12
@@ -393,6 +400,7 @@ services:
     image: poc1-billing-meter:latest
     container_name: poc1-billing-meter
     environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
       PORT: "3007"
       PG_SCHEMA: billing
       DATABASE_URL: ${DATABASE_URL:-postgres://poc:poc@postgres:5432/poc1}
@@ -417,7 +425,7 @@ services:
       nats:
         condition: service_started
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:3007/healthz"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3007/healthz"]
       interval: 10s
       timeout: 5s
       retries: 12
@@ -433,6 +441,7 @@ services:
     image: poc1-dora-exporter:latest
     container_name: poc1-dora-exporter
     environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
       PORT: "3008"
       PG_SCHEMA: dora
       DATABASE_URL: ${DATABASE_URL:-postgres://poc:poc@postgres:5432/poc1}
@@ -457,7 +466,7 @@ services:
       nats:
         condition: service_started
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:3008/healthz"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3008/healthz"]
       interval: 10s
       timeout: 5s
       retries: 12

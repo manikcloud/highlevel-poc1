@@ -5,20 +5,15 @@ scrape_configs:
   - job_name: "poc1-services"
     static_configs:
       - targets:
-          - "host.docker.internal:3000"
-          - "host.docker.internal:3001"
-          - "host.docker.internal:3002"
-          - "host.docker.internal:3003"
-          - "host.docker.internal:3004"
-          - "host.docker.internal:3005"
-          - "host.docker.internal:3006"
-          - "host.docker.internal:3007"
-          - "host.docker.internal:3008"
+          - "control-api:3000"
+          - "lead-ingest:3001"
+          - "contact-crm:3002"
+          - "workflow-engine:3003"
+          - "messaging-dispatcher:3004"
+          - "carrier-simulator:3005"
+          - "calendar-svc:3006"
+          - "billing-meter:3007"
+          - "dora-exporter:3008"
   - job_name: "prometheus"
     static_configs:
       - targets: ["localhost:9090"]
-  # Jenkins metrics: prometheus plugin install karne ke baad uncomment karein
-  # - job_name: "jenkins"
-  #   static_configs:
-  #     - targets: ["host.docker.internal:8080"]
-  #   metrics_path: /prometheus
