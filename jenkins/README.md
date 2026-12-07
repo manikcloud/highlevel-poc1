@@ -1,6 +1,14 @@
-# HighLevel Jenkins pipeline
+# Jenkins pipeline
 
-Open the [local Jenkins job](http://localhost:8080/job/poc1-pipeline/) and select a build.
+## Jenkins setup
+
+From the repository root, run `docker compose up -d --build jenkins`, then open [local Jenkins](http://localhost:8080/). If the setup wizard asks for the initial password, read it locally with `docker exec poc1-jenkins cat /var/jenkins_home/secrets/initialAdminPassword`.
+
+Create a Pipeline job named `poc1-pipeline` using **Pipeline script from SCM**. Choose Git, use `https://github.com/manikcloud/highlevel-poc1.git` as the repository URL, set the branch to `*/main`, and set the script path to `jenkins/Jenkinsfile`. Start the app and demo UI using the [quick start](../README.md#quick-start) before running the job.
+
+## Where to find results
+
+Open [poc1-pipeline](http://localhost:8080/job/poc1-pipeline/) and select a build.
 
 | What you want to see | Jenkins view |
 | --- | --- |
@@ -13,4 +21,4 @@ Open the [local Jenkins job](http://localhost:8080/job/poc1-pipeline/) and selec
 | HTTP baseline report | OWASP ZAP Report |
 | Jenkins build-based delivery trends | DORA Metrics |
 
-The Jenkins job uses the app and demo UI as runtime prerequisites. See the [repo setup](../README.md#jenkins-setup) for the current Jenkins environment and the [observability guide](../observability/README.md) for the Docker metrics, logs, and traces workflow. To run a dependency audit without the demo finding, uncheck `SHOW_SCA_DEMO_FINDING` in **Build with Parameters**.
+See the [observability guide](../observability/README.md) for Docker metrics, logs, and traces. To run a dependency audit without the demo finding, uncheck `SHOW_SCA_DEMO_FINDING` in **Build with Parameters**.

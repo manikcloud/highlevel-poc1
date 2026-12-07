@@ -26,8 +26,8 @@ multi-region, real SMS/WhatsApp, Stripe, product UI, production-scale claims.
    user taps it. No deploy, no GitHub push, no public posting.
 7. **No GitHub Actions.** CI/CD is Jenkins only.
 8. **Per-tenant isolation is the core:** `locationId` on every row and every
-   query; per-location token bucket 100 req/10s (mirrors HighLevel's public
-   limit); cross-tenant test in every service's suite.
+   query; per-location token bucket 100 req/10s; cross-tenant test in every
+   service's suite.
 9. **DORA is measured, not asserted:** dora-exporter reads Jenkins + Git +
    incident table and computes deploy frequency, lead time, change failure
    rate, time to restore.

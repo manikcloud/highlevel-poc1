@@ -83,7 +83,7 @@ const HTML = `<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>POC #1 Demo UI — HighLevel</title>
+<title>Messaging &amp; Workflow Lab</title>
 <style>
   * { box-sizing: border-box; }
   body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background: #f6f3ec; color: #222; }

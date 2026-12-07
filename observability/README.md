@@ -1,6 +1,6 @@
-# HighLevel observability
+# Observability guide
 
-Use this guide to explain the stack and follow one test lead through metrics, logs, and traces. The same workflow works on Docker Desktop or inside the SBX microVM.
+Follow one test lead through metrics, logs, and traces. The same workflow works on Docker Desktop or inside the SBX microVM.
 
 | Component | What it does in this project | Where to look |
 | --- | --- | --- |
@@ -13,7 +13,7 @@ Use this guide to explain the stack and follow one test lead through metrics, lo
 
 ```mermaid
 flowchart LR
-    App["HighLevel application containers"] -->|"HTTP /metrics"| Prometheus
+    App["Application containers"] -->|"HTTP /metrics"| Prometheus
     App -->|"Docker stdout"| Alloy
     Alloy --> Loki
     App -->|"OpenTelemetry spans over OTLP HTTP"| Tempo
@@ -50,8 +50,10 @@ Alloy reads the local Docker daemon through its socket mount. The app containers
 {job="poc1-services", service="lead-ingest"} |= "LEAD_ID"
 ```
 
-## What to say in an interview
+## Troubleshoot missing telemetry
 
-> I ran an observability stack beside a nine-service Docker Compose application. Prometheus scraped the services by Docker DNS name. Alloy collected container logs and forwarded them to Loki. OpenTelemetry sent traces to Tempo and carried trace context across NATS. I verified the setup by submitting a lead, finding its log, and opening the same trace in Grafana.
-
-If an interviewer asks how you troubleshoot, start with [Prometheus Targets](http://localhost:9090/targets?pool=poc1-services) and its **Last Error** column. For missing logs, check [Alloy component health](http://localhost:12345/) and confirm the service emitted a log in the selected time range. For a missing trace, check [Tempo readiness](http://localhost:3200/ready), the application's OTLP endpoint, and whether the lead log has a trace ID. A container can be running while its telemetry path is broken.
+| Symptom | Where to check |
+| --- | --- |
+| A service is missing metrics | Open [Prometheus Targets](http://localhost:9090/targets?pool=poc1-services) and read **Last Error**. A running container can still have a failed scrape. |
+| The log query is empty | Check [Alloy component health](http://localhost:12345/). Confirm the service emitted a log in the selected time range. |
+| The trace ID returns no result | Check [Tempo readiness](http://localhost:3200/ready), the app's OTLP endpoint, and the trace ID in the lead log. |
