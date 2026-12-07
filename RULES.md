@@ -73,7 +73,7 @@ multi-region, real SMS/WhatsApp, Stripe, product UI, production-scale claims.
 | F — control+dora | `services/control-api/**`, `services/dora-exporter/**` |
 | G — integration | `tests/**`, `scripts/e2e.sh`, `scripts/seed.sh`, `poc1/TEST-REPORT.md` |
 | H — attacker | `poc1/ATTACK-REPORT.md`, `tests/attack/**` (probe scripts only, NO source fixes) |
-| Coordinator | `RULES.md`, `CONTRACT.md`, `README.md`, `BUILD-LOG.md` |
+| Coordinator | `RULES.md`, `CONTRACT.md`, `README.md` |
 
 Each service is standalone (own `package.json`, own lockfile, `file:../../packages/common`
 dependency on `@poc1/common`). No root workspace, no shared lockfile — this is

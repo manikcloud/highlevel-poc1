@@ -47,6 +47,5 @@ In the demo UI, create an agency and location, mint a location token, and submit
 | [Observability](observability/README.md) | Prometheus, Alloy, Loki, Tempo, and Grafana. Includes local links and a walkthrough that follows one lead through metrics, logs, and traces. |
 | [Jenkins pipeline](jenkins/README.md) | Jenkins setup, test reports, security findings, image scans, software inventories, and build-based DORA metrics. |
 | [Service contract](CONTRACT.md) | Service boundaries, API routes, storage, and event contracts. |
-| [Build notes](BUILD-LOG.md) | Decisions and lessons from implementing the lab. |
 
 Keep local credentials in environment variables or an ignored `.env`. For community contributions, open an issue or pull request with a short description and steps to reproduce or test the change.
